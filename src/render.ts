@@ -433,6 +433,9 @@ function renderPlaceInner(node: PlaceNode, def: Def, owner: Def, ctx: Context, r
   return [root];
 }
 
+/** ランタイムが目印に使う属性の名前。書き手の属性としては書けない */
+const RESERVED_ATTRS = new Set(["data-on", "data-bind", "data-stanza", "data-stanza-needs", "data-stanza-when", "data-stanza-template", "data-key", "data-ref", "data-slot", "data-slot-owner", "data-island", "data-when", "data-when-shown", "data-each", "data-row-stanza"]);
+
 /**
  * 置き場所の属性で渡した子の props を、data-stanza-needs に JSON で書き出す。
  * 渡せるのは名前で指せる値だけ:親のアクション、親の状態(読むだけ)、文字列・数値・真偽値。
@@ -492,7 +495,13 @@ function renderElement(node: ElementNode, owner: Def, ctx: Context, options: { s
   const attrs = new Map<string, string>();
   const events: string[] = [];
   for (const [name, value] of Object.entries(node.props)) {
-    if (name === "style") throw new Error(`${owner.id}: style 属性は書けません。見た目は css で、値はチャネルで渡します`);
+    // 属性名は HTML では大文字小文字を区別しない
+    if (name.toLowerCase() === "style") throw new Error(`${owner.id}: style 属性は書けません。見た目は css で、値はチャネルで渡します`);
+    if (!/^[^\s"'<>/=\u0000-\u001f]+$/.test(name)) throw new Error(`${owner.id}: 属性の名前 ${JSON.stringify(name)} は書けません`);
+    // ランタイムが目印に使う属性は、手で書かせない(委譲のリスナーや描き直しが、本物の目印として読んでしまう)
+    if (RESERVED_ATTRS.has(name.toLowerCase())) throw new Error(`${owner.id}: 属性 ${name} は Poetic が内部で使うので書けません`);
+    // onclick="…" のような、文字列を実行するイベント属性は書かせない
+    if (/^on/i.test(name) && !/^on[A-Z]/.test(name)) throw new Error(`${owner.id}: イベントは ${"on" + name.slice(2, 3).toUpperCase() + name.slice(3)}={actions.x} のように書きます(${name} は書けません)`);
     if (name === "ref") {
       if (!(value instanceof RefMarker)) throw new Error(`${owner.id}: ref には Refs のハンドルを渡します`);
       if (value.owner !== owner) throw new Error(`${owner.id}: 別のスタンザの ref です`);

@@ -73,10 +73,15 @@ function flatten(children: unknown): Child[] {
   return Array.isArray(children) ? children.flat(Infinity) : [children as Child];
 }
 
-export function jsx(type: unknown, props: Record<string, unknown>): Child {
+export function jsx(type: unknown, props: Record<string, unknown>, key?: unknown): Child {
+  // key は React の習慣。Poetic では一覧のキーを useEach が決めるので、書いても効かない。黙って捨てずに知らせる
+  if (key !== undefined || "key" in props) throw new Error("key は書けません。一覧の行のキーは useEach(元, 項目の一覧, 項目 => キー) の関数で決めます");
   const { children, present, ...rest } = props;
-  if (type === Fragment) return flatten(children);
-  if (typeof type === "string") return applyPresent({ kind: "element", tag: type, props: rest, children: flatten(children) }, present);
+  if (type === Fragment) {
+    if (present !== undefined) throw new Error("Fragment(<>…</>)に present は付けられません。出し入れする要素かスタンザに present を付けます");
+    return flatten(children);
+  }
+  if (typeof type === "string" && /^[a-zA-Z][^\s"'<>/=\u0000-\u001f]*$/.test(type)) return applyPresent({ kind: "element", tag: type, props: rest, children: flatten(children) }, present);
   if (type === Island) {
     if (children !== undefined) throw new Error("Island に子要素は書けません。中身は connect で外のライブラリが作ります");
     return applyPresent({ kind: "element", tag: "div", props: rest, children: [], island: true }, present);

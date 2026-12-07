@@ -16,6 +16,7 @@
   "files": [
     "src",
     "!src/**/*.test.ts",
+    "!src/testing",
     "README.md",
     "RULES.md",
     "LICENSE"
@@ -29,13 +30,14 @@
     }
   },
   "scripts": {
-    "test": "node --test",
+    "test": "node --max-old-space-size=1024 --test",
     "typecheck": "tsc",
     "serve": "vite --host 127.0.0.1 --port 4310 --strictPort",
     "build": "vite build"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
+    "happy-dom": "^21.0.4",
     "typescript": "^7.0.2",
     "vite": "^8.4.1"
   }

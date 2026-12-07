@@ -230,7 +230,7 @@ test("名前付きの引数:.with({ … }) は束縛と定数を混ぜて data-o
     return { view: html(jsx("button", { onClick: actions.open.with({ id: state.bind.id, mode: "preview", count: 2 }) })) };
   });
   const out = place(S);
-  const encoded = /data-on="click:open=([^"]+)"/.exec(out)![1]!;
+  const encoded = /data-on="click:0\.open=([^"]+)"/.exec(out)![1]!;
   assert.deepEqual(JSON.parse(decodeURIComponent(encoded)), { id: { b: "0.id" }, mode: { v: "preview" }, count: { v: 2 } });
   assert.ok(!/\s/.test(encoded));
 
@@ -249,6 +249,17 @@ test("名前付きの引数:.with({ … }) は束縛と定数を混ぜて data-o
   });
 });
 
+test("useState を複数書いて同じ名前のアクションがあっても、data-on は自分の状態の番号で書き分ける", () => {
+  const S = stanza(({ useState }) => {
+    const [, a] = useState({ open: false }, { toggle: st => ({ open: !st.open }) });
+    const [, b] = useState({ open: false }, { toggle: st => ({ open: !st.open }) });
+    return { view: html(jsx("div", { children: [jsx("button", { onClick: a.toggle }), jsx("button", { onClick: b.toggle })] })) };
+  });
+  const out = place(S);
+  assert.match(out, /data-on="click:0\.toggle"/);
+  assert.match(out, /data-on="click:1\.toggle"/);
+});
+
 test("useTask は操作と状態(pending、error)を宣言し、マークアップに書ける", () => {
   const S = stanza(({ useState, useTask }) => {
     const [state, actions] = useState({ body: "", id: "a" }, { loaded: (st, body: string) => ({ ...st, body }) });
@@ -264,7 +275,7 @@ test("useTask は操作と状態(pending、error)を宣言し、マークアッ�
   assert.match(out, /data-on="click:\$task1"/);
   assert.match(out, /data-bind="disabled:1\.pending"/);
   assert.equal(defOf(S).tasks.length, 2);
-  assert.equal(defOf(S).tasks[0]!.done, "loaded");
+  assert.equal(defOf(S).tasks[0]!.done, "0.loaded");
 
   assert.throws(() => defOf(stanza(({ useTask }) => { useTask(async () => 1, { mode: "later" as never }); return { view: html(jsx("p", {})) }; })), /mode は replace、queue、drop/);
   assert.throws(() => defOf(stanza(({ useState, useTask }) => {

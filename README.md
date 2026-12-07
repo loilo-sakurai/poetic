@@ -57,3 +57,7 @@ export default defineConfig({ plugins: [stanza()] });
 
 - 型検査では Poetic のソースも利用側の設定で検査される。`strict` を前提に書いてある。
 - `.stanza.tsx` は Node の `--test` では読めない(JSX を変換しない)。Node で動かすテストが import するファイルと、スタンザのファイルを分ける。
+- DOM の要るテスト(`mount` / `createRoot`)は、[src/testing/dom.ts](src/testing/dom.ts)(happy-dom。配布物には入らない)を**最初に import** して書く。これが DOM と開発時の見張り(`DEV`、[src/env.ts](src/env.ts))を用意する。順序の約束と手本は [src/runtime.test.ts](src/runtime.test.ts)。
+- テストで作った `mount` / `createRoot` / `provideStore` の戻り値は `track(…)` に渡す。`afterEach` で止めて、`<body>` を空にする(`createRoot` は文書に 1 つなので、止め忘れると次のテストが落ちる)。
+- 小道具は `host()`、`click` / `fire` / `input`、`flush()`、`deferred()`、`live()`、`captureErrors()`、`assertDev()`。使い方は dom.ts の冒頭に書いてある。
+- 定義の登録はファイル内で残る。`useStore` するスタンザを mount したファイルの後では、`createRoot` のフォリオも同じストアを提供する必要がある(ストアのテストと `createRoot` のテストはファイルを分ける)。`createRoot` が途中で例外になるテストはファイルの最後に置く。

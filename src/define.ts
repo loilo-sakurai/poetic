@@ -32,7 +32,8 @@ export class Binding<T = unknown> {
    * "0.open"、"!0.open"、"r0"(項目全体)、"r0.kind=%22doc%22"
    */
   get path() {
-    const eq = this.test && "eq" in this.test ? `=${encodeURIComponent(JSON.stringify(this.test.eq))}` : "";
+    // undefined は JSON にないので、そのまま "undefined" と書く(parsePath が読み戻す)
+    const eq = this.test && "eq" in this.test ? `=${this.test.eq === undefined ? "undefined" : encodeURIComponent(JSON.stringify(this.test.eq))}` : "";
     const field = this.key === undefined ? "" : `.${this.key}`;
     return `${this.test?.not ? "!" : ""}${this.source}${field}${eq}`;
   }
@@ -91,7 +92,8 @@ export function parsePath(path: string): { source: string; key: string | undefin
   let test: { not: boolean; eq?: unknown } | undefined = not ? { not } : undefined;
   const at = rest.indexOf("=");
   if (at >= 0) {
-    test = { not, eq: JSON.parse(decodeURIComponent(rest.slice(at + 1))) };
+    const text = rest.slice(at + 1);
+    test = { not, eq: text === "undefined" ? undefined : JSON.parse(decodeURIComponent(text)) };
     rest = rest.slice(0, at);
   }
   const dot = rest.indexOf(".");
@@ -358,6 +360,11 @@ export interface TextFieldHandle extends ElementHandle {
   setSelectionRange(start: number | null, end: number | null, direction?: "forward" | "backward" | "none"): void;
 }
 export interface InputHandle extends TextFieldHandle {
+  /**
+   * 書けるのは、利用者が編集する値を持つ欄だけ。type が checkbox / radio / hidden / button / submit / reset / image / file のときは、
+   * 書くと例外(value は JSX の属性に書き、変わる値は状態から束縛する)。type は型で区別できないので、実行時に確かめる
+   */
+  value: string;
   checked: boolean;
 }
 export interface SelectHandle extends ElementHandle {
@@ -624,7 +631,11 @@ const pending = new WeakMap<Def, () => void>();
 
 export function ensureDefined(def: Def): Def {
   const run = pending.get(def);
-  if (run) { pending.delete(def); run(); }
+  if (run) {
+    pending.delete(def);
+    // 定義関数が投げたら、次に使われたときも同じ例外にする(未完成の定義を黙って返さない)
+    try { run(); } catch (error) { pending.set(def, () => { throw error; }); throw error; }
+  }
   return def;
 }
 
@@ -638,12 +649,26 @@ export function collectDefs(start: Def, ids = new Map<string, Def>()): Map<strin
   const visit = (def: Def) => {
     if (seen.has(def)) return;
     seen.add(def);
+    // ID を振る前に定義関数を動かす(投げた定義に ID を振って登録すると、次に使われたとき未完成のまま通ってしまう)
+    const tree = ensureDefined(def).tree;
     def.id = String(ids.size);
     ids.set(def.id, def);
-    walkPlacements(ensureDefined(def).tree, visit);
+    walkPlacements(tree, visit);
   };
   visit(start);
   return ids;
+}
+
+/** start と、そこから置き場所を辿って届く定義。 */
+export function reachableDefs(start: Def): Set<Def> {
+  const seen = new Set<Def>();
+  const visit = (def: Def) => {
+    if (seen.has(def)) return;
+    seen.add(def);
+    walkPlacements(ensureDefined(def).tree, visit);
+  };
+  visit(start);
+  return seen;
 }
 
 function walkPlacements(child: unknown, visit: (def: Def) => void): void {
@@ -692,18 +717,20 @@ function createTools(def: Def) {
   function useState(initial: object, fns: Record<string, (s: any, ...a: any[]) => any>) {
     guard(def, "useState");
     if (!fns || typeof fns !== "object") throw new TypeError(`${def.id}: useState には初期値とアクションを渡します:useState(initial, { name: (state, …) => next })`);
+    if (typeof initial !== "object" || initial === null) throw new TypeError(`${def.id}: useState には初期値のオブジェクトとアクションを渡します:useState({ open: false }, { … })`);
     const index = def.states.push({ initial: structuredClone(initial) }) - 1;
     const bind = new Proxy({}, {
       get: (_, key) => {
         if (typeof key !== "string") return undefined;
-        if (!(key in initial)) throw new TypeError(`${def.id}: 状態にキー ${key} はありません`);
+        if (!Object.hasOwn(initial, key)) throw new TypeError(`${def.id}: 状態にキー ${key} はありません`);
         return new Binding(def, String(index), key);
       },
     });
     const state = { kind: "state", bind, [HANDLE]: { kind: "state", owner: def, index } };
     const actionIndex = def.actions.push({ state: index, fns }) - 1;
     const actions: Record<string | symbol, unknown> = { [HANDLE]: { kind: "actions", owner: def, index: actionIndex } };
-    for (const name of Object.keys(fns)) actions[name] = new ActionRef(def, name);
+    // 名前は "番号.名前"。useState を複数書いて同じ名前のアクションがあっても、自分の状態につながる
+    for (const name of Object.keys(fns)) actions[name] = new ActionRef(def, `${actionIndex}.${name}`);
     return [state, actions] as const;
   }
 
@@ -774,7 +801,7 @@ function createTools(def: Def) {
     const bind = new Proxy({}, {
       get: (_, key) => {
         if (typeof key !== "string") return undefined;
-        if (!(key in initial)) throw new TypeError(`${def.id}: 非同期の操作の状態に ${key} はありません(pending、error)`);
+        if (!Object.hasOwn(initial, key)) throw new TypeError(`${def.id}: 非同期の操作の状態に ${key} はありません(pending、error)`);
         return new Binding(def, String(state), key);
       },
     });

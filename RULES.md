@@ -343,6 +343,7 @@ style: css`
   - **入力中の値から計算した表示**(文字数、頻出語)は、`input` のリスナーで `value` を読んで計算し、**結果だけ**を操作で状態に入れてよい。値そのものは状態に入れない。
   - 数の決まった入力欄(エディタ A と B)は、`useRef("textarea")` を欄の数だけ書く。初めの値はマークアップに書いてよい(`<textarea>{model.texts.a}</textarea>`)。
   - 一覧の行の入力欄に初めの値を入れるときは、`connect` で `use(rows).ref(key, field).value = …` と入れる。行の項目をテキストとして束縛しない(ユーザーが入力した後は効かない)。
+  - **取っ手で `value` を書けるのは、利用者が編集する値を持つ欄だけ**(テキストの類の `input`、`range`、`color`、日付の類、`textarea`、`select`)。`input` の `type` が `checkbox` / `radio` / `hidden` / `button` / `submit` / `reset` / `image` / `file` のとき、取っ手に `value` を書くと例外になる(読むことはできる)。これらの `value` は属性に映るか、書けない。JSX の属性に書き、変わる値は状態から束縛する(`<input type="checkbox" value={state.bind.id} />`)。チェックの状態は `checked` で動かす。
 - `event.target` は生の要素なので、書けてしまう。書かない。行や ref を知りたいときは `keyOf` を使う。
 - 生の要素がどうしても要るとき(`MutationObserver` で観察する)は `unsafeElement(handle)` で取り出す。読むだけに使う。書けば開発中に知らせが出る。
 - **開発時の見張り**:描き直し以外で DOM が変わると、スタンザの ID を付けて `console.error` に出し、`window.__stanza.violations` にスタンザごとの数を数える。`<dialog>` / `<details>` の `open` はブラウザが書くので数えない。本番の束には入らない。
@@ -549,13 +550,13 @@ export const App = folio(({ useState }) => {
 - **フォリオ(folio:写本や詩集の 1 葉)は、文書に 1 つのルートスタンザ。**既存の紙面(`<body>`)を引き継ぎ、そこにスタンザを書き足す。
 - **フォリオは `folio(定義関数)` で定義する。**欄と道具はスタンザと同じで、`channels` を加えられる。props は受け取らない。`view` の根は `<html>` か `<body>` 1 つで、それ以外は例外。根の要素は作らずに、既存の要素を引き継ぐ。根に属性は書けない(描画エラー)。
 - **`stanza(…)` と型で分かれる。**`folio(…)` の戻り値(`FolioComponent`)は `createRoot` だけが受け取り、JSX に置くと型エラー。`stanza(…)` の根を `<html>` / `<body>` にすると例外、`channels` を書くと型エラー。
-- **`createRoot(要素, App)` で起動する。**文書に 1 回だけ(2 回目は例外)。要素は根と同じタグ(`<body>` なら `document.body`、`<html>` なら `document.documentElement`)。戻り値の `stop()` で、足したものを外す。
+- **`createRoot(要素, App)` で起動する。**文書に 1 回だけ(2 回目は例外)。要素は根と同じタグ(`<body>` なら `document.body`、`<html>` なら `document.documentElement`)。戻り値の `stop()` で、足したものと、`<html>` に書いたチャネルの値を外す。止めた後は、もう一度 `createRoot` できる。
 - **view の根は `createRoot` に渡した要素そのもの。**根の直下に書いた子(要素やスタンザ)は、その要素の末尾に足す。
 - **離れた場所には `<Attach to="CSS セレクタ">` で足す。**to に当たる要素は、根の中にちょうど 1 つ。中身を描いて、その要素の中に足す。
 - どちらも中身の持ち主はフォリオで、置いたスタンザにはフォリオの状態と操作を props で渡せる。
 - **管理するのは、根の直下と `<Attach>` に足した中身だけ。**根の中のほかの DOM は読みも書きもせず、開発中の見張りも見ない。`<head>` や、振る舞いのない見出し・説明文は `index.html` に手で書く。
 - **フォリオの `style` は根を `:scope` で指す。**`@scope` の根は `<body>`(または `<html>`)なので、足した中身の外の静的な要素にも効く(子のスタンザの中には効かない)。根が `<body>` なら `body { … }` は描画エラーで、`:scope { … }` と書く。`@keyframes` などの大域の名前は直書きしてよい。
-- **`channels` は常に `<html>` に書く**(根が `<body>` でも)。
+- **`channels` は常に `<html>` に書く**(根が `<body>` でも)。`stop()` したとき(と、起動に失敗したとき)は、フォリオが書いた名前の属性と CSS 変数を外す(同じ名前の属性がもとからあっても、上書き前の値には戻さない)。ほかの属性は残す。
 - `<html>` と `<body>` は、フォリオの根の位置にだけ書ける。フォリオは `mount` もできない。
 
 ### ストア:`createStore` / `stores` / `useStore`
@@ -593,7 +594,8 @@ export const StatusBar = stanza(({ useStore, useDerive }) => {
 - **読むのは `useStore(store)`。**`editor.bind.x` は自分の状態と同じように束縛・条件・`.with(…)` の引数に使え、`useEach(editor, …)` / `useDerive(editor, …)` の元にできる。`editor.actions.x` は操作(`.with(…)` も可、子の props にも渡せる)。`connect` では `use(editor)` で `get()` / `subscribe()` / `actions`。
 - **ストアが変わると、`useStore` したスタンザを描き直す。**値の変わらない束縛は DOM を書かない。一覧の行のように数の多いスタンザは `useStore` せず、一覧が `useStore` して行に props で渡す(行は差分で描き直される)。
 - **提供は文書にストアごと 1 つ。**`createRoot` の時点で、フォリオから辿ったスタンザが `useStore` するストアをフォリオが提供していなければ例外。`mount` で置いたスタンザは、置いた時点で提供がなければ例外。
-- **フォリオがないとき(導入の初期)は `provideStore`。**既存のコードが、状態(`get` / `subscribe`)とアクションの関数で提供する。後でフォリオの `stores` に移しても、`useStore` する側は変わらない。
+- **フォリオがないとき(導入の初期)は `provideStore`。**既存のコードが、状態(`get` / `subscribe`)とアクションの関数で提供する。後でフォリオの `stores` に移しても、`useStore` する側は変わらない。戻り値の関数を呼ぶと、提供をやめる。
+- **ストアの提供が終わったら、読んでいるスタンザを止めて外す。**フォリオの `stop()` や `provideStore` の戻り値で提供が終わると、そのストアを `useStore` するインスタンスを含む `mount()` の単位を、まるごと止めて DOM から外す(その `mount` の `stop()` と同じ結果)。読んでいるのが入れ子の子や一覧の行でも、いちばん外の `mount` が単位。読んでいるのがフォリオの木の中のスタンザなら、フォリオごと止める。そのストアを読まない `mount` は動き続ける。提供し直しても元には戻らないので、もう一度 `mount` する。止まるのは、提供が終わった時点で実際に読んでいるインスタンスのある単位だけ。行のない一覧や、まだ開いていない `present` の中でだけ読む `mount` は残り、後でそのストアを読む子を起動すると例外になる(文面が、提供が終わったことを知らせる)。起動や描き直しの途中(子の `connect` の中など)で提供が終わった場合も、単位は同じように止まって外れる。
 
 ```ts
 provideStore(itemsStore, {
@@ -625,7 +627,8 @@ outline.stop();                      // 止めて DOM から外す
 - テンプレートは `view` の木から `createElement` / `createElementNS` で直接作る(HTML の文字列を経ない)。文字列を解析しないので、Trusted Types のポリシーは要らない。CSP の `require-trusted-types-for 'script'` を付けても、ランタイムの描画は止まらない(止まるのは島への書き込みで、これは `setTrustedHTML` で渡す)。SVG と MathML の要素は名前空間付きで作る。
 - `props` には、関数、定数、変わる値(`{ get(), subscribe(listener, { signal }) }`、`StateView` と同じ形)を渡す。変わる値が知らせたら、そのインスタンスを描き直す。型はスタンザの `Props<…>` から決まる。
 - `element` は置いた側(既存のコード)のもの。スタンザはその中に根の要素を足すだけで、外は書かない。開発中の見張りも、スタンザの中だけを見る。
-- `signal` を渡すと、中断したときに外す。
+- `signal` を渡すと、中断したときに外す。`stop()` は何度呼んでもよい。
+- `useStore` するスタンザを含む `mount` は、そのストアの提供が終わると止まって外れる(上の「ストア」)。
 
 ---
 
