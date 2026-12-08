@@ -6,10 +6,11 @@
 // その後に書くのは data-bind の属性と、チャネルの属性・CSS 変数だけ。
 // 描き直しは同期:アクションから戻った時点で DOM は新しい状態に揃っている。
 
-import { applyTest, collectDefs, reachableDefs, defOf, dig, HANDLE, parsePath, type Def, type StanzaComponent, type Source, type ElementHandle, type HandleInfo, type RefMarker, type FolioComponent, type StoreContract, type StoreActions, type RowsLive, type StateView } from "./define.ts";
+import { applyTest, collectDefs, reachableDefs, defOf, dig, HANDLE, parsePath, type Def, type StanzaComponent, type Source, type ElementHandle, type HandleInfo, type RefMarker, type FolioComponent, type StoreContract, type StoreActions, type RowsLive, type StateView, type LiveValue, type WriteEntry, isLive } from "./define.ts";
 import type { ChannelValue, Shape } from "./channel.ts";
 import { attrText } from "./attr.ts";
 import { DEV } from "./env.ts";
+export type { LiveValue } from "./define.ts";
 import { renderFolio, renderStanza, rootTag, toDOM, type Rendered } from "./render.ts";
 
 interface Instance {
@@ -202,16 +203,6 @@ export function createRoot(el: Element, App: FolioComponent): RootHandle {
 }
 
 /**
- * 外から渡す、変わる値:get でいまの値を読み、subscribe で変化を知らせる(StateView と同じ形)。
- * subscribe は options.signal の中断で外れるのが望ましい。解除関数を返せば、ランタイムが中断のときにそれも 1 回だけ呼ぶ
- * (signal を見ないアダプタでも漏れない)。何も返さなくてもよい
- */
-export interface LiveValue<T> {
-  get(): T;
-  subscribe(listener: (value: T) => void, options?: { signal?: AbortSignal }): (() => void) | void;
-}
-
-/**
  * 外の subscribe を包む(source のメソッドとして呼ぶ)。戻り値が関数なら、signal の中断か、包んだ側の戻り値の呼び出しの、先に来たほうで 1 回だけ呼ぶ。
  * signal を尊重するアダプタで二重に外れても、アダプタの解除関数は 1 回しか呼ばない。戻り値は常に関数
  */
@@ -249,9 +240,6 @@ export interface Mounted {
   /** 止めて、DOM から外す。useStore しているストアの提供が終わったときも、同じように止まって外れる */
   stop(): void;
 }
-
-const isLive = (value: unknown): value is LiveValue<unknown> =>
-  typeof value === "object" && value !== null && typeof (value as LiveValue<unknown>).get === "function" && typeof (value as LiveValue<unknown>).subscribe === "function";
 
 /** 定義ごとの mount のテンプレート(1 回だけ作る) */
 const mountTemplates = new Map<Def, DocumentFragment>();
@@ -423,6 +411,13 @@ function start(def: Def, root: Element, parentSignal: AbortSignal, deps: Record<
   for (const p of def.provides) {
     const cell = inst.states[p.state]!;
     provide(p.store, { get: cell.get, subscribe: cell.subscribe as StoreEntry["subscribe"], actions: Object.freeze(inst.actions[p.actions]!), by: `フォリオ ${def.id}`, readers: new Set() }, inst.signal);
+  }
+  // 外の値(LiveValue)を写すチャネル。変わったら、そのチャネルだけを書き直す(フォリオは描き直さない)
+  for (const write of def.writes) {
+    if (!("live" in write.source)) continue;
+    adoptSubscribe(write.source.live)(() => {
+      if (!inst.signal.aborted) runtimeWrite(() => writeChannel(inst, write));
+    }, { signal: inst.signal });
   }
   // useStore したストア。変わったら描き直す
   inst.stores = def.stores.map(store => {
@@ -864,6 +859,13 @@ function writeSlot(root: Element, channel: ChannelValue<Shape>, key: string, val
   else (root as HTMLElement).style.setProperty(slot.name, text);
 }
 
+/** チャネル 1 つを、元(フォリオの状態か、外の LiveValue)のいまの値で <html> に書く(呼ぶ側が runtimeWrite で囲む) */
+function writeChannel(inst: Instance, write: WriteEntry) {
+  const source = "live" in write.source ? write.source.live.get() : inst.states[write.source.state]!.get();
+  const values = write.map(source);
+  for (const key of Object.keys(write.channel.shape)) writeSlot(document.documentElement, write.channel, key, values[key]);
+}
+
 /** フォリオが書いたチャネルの値を外す。もとからあった属性と、ほかの style の宣言は残す(呼ぶ側が runtimeWrite で囲む)。 */
 function clearSlots(root: Element) {
   for (const name of written.attrs) root.removeAttribute(name);
@@ -1081,12 +1083,7 @@ function render(inst: Instance) {
   reconcile(inst);
   // 子を起動した先(connect)で、この単位が止まることがある。止まったら、外したチャネルの値を書き戻さず、続きも描かない
   if (inst.signal.aborted) return;
-  for (const write of inst.def.writes) {
-    const values = write.map(inst.states[write.state]!.get());
-    for (const key of Object.keys(write.channel.shape)) {
-      writeSlot(document.documentElement, write.channel, key, values[key]);
-    }
-  }
+  for (const write of inst.def.writes) writeChannel(inst, write);
   for (const el of owned(inst.root, "[data-bind]")) {
     for (const entry of el.getAttribute("data-bind")!.split(" ")) {
       const separator = entry.indexOf(":");

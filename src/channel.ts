@@ -2,7 +2,7 @@
 // 形(名前、値の範囲、既定値)だけを持ち、状態も DOM も知らない。
 // 書くのはページの定義の channels 欄:`channels: [layout.from(state, st => ({ … }))]`。
 
-import type { StateHandle } from "./define.ts";
+import type { StateHandle, LiveValue } from "./define.ts";
 import { allowedURL } from "./attr.ts";
 
 /** 属性に書く値の範囲(セレクタ `is()` で読む)。 */
@@ -210,7 +210,7 @@ export function image(options: { default: string | null }): VarDomain<string | n
   return domain;
 }
 
-/** チャネルへの書き込み:ページの状態と、そこからチャネルの値への写し。`channel.from(state, map)` が作る */
+/** チャネルへの書き込み:元(フォリオの状態か、外の LiveValue)と、そこからチャネルの値への写し。`channel.from(state, map)` が作る */
 export class ChannelWrite {
   readonly channel: ChannelValue<Shape>;
   readonly state: unknown;
@@ -234,8 +234,12 @@ export interface ChannelValue<S extends Shape> {
   is<K extends KeysOf<S, "attr">>(key: K, value: ValueOf<S[K]>): string;
   /** 既定値をフォールバックに持つ `var()`。 */
   var<K extends KeysOf<S, "var">>(key: K): string;
-  /** ページの状態をこのチャネルに写す。ページの定義の channels 欄に並べる。map はチャネルのキーをすべて返す */
+  /**
+   * 状態をこのチャネルに写す。フォリオの定義の channels 欄に並べる。map はチャネルのキーをすべて返す。
+   * 元はフォリオの useState の状態か、外の変わる値(LiveValue:既存のコードが持つ状態)
+   */
   from<T extends object>(state: StateHandle<T>, map: (state: T) => Values<S>): ChannelWrite;
+  from<T>(source: LiveValue<T>, map: (value: T) => Values<S>): ChannelWrite;
   /** 内部用:キーに対応する属性名か CSS 変数名。 */
   slot(key: keyof S & string): { target: "attr" | "var"; name: string };
 }
@@ -254,7 +258,7 @@ export function createChannel<const S extends Shape>(name: string, shape: S): Ch
     name,
     shape,
     slot,
-    from(state, map) {
+    from(state: unknown, map: (state: any) => Values<S>) {
       return new ChannelWrite(channel as unknown as ChannelValue<Shape>, state, map as (state: any) => Record<string, unknown>);
     },
     is(key, value) {

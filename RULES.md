@@ -98,7 +98,7 @@ export const ThemeSwitch = stanza(({ useRef }, props: Props<{
 | `view` | `view: html(<div>…</div>)` | マークアップ(5 章)。必須。`html` は `poetic` から import する、何もしない包み |
 | `style` | `` style: css`…` `` | CSS。自分の領域にだけ効く(6 章)。`css` は `poetic` から import するタグ関数 |
 | `connect` | `connect: ({ use, signal, unsafeElement }) => { … }` | ブラウザでの命令的な処理(8 章) |
-| `channels` | `channels: [layout.from(state, st => ({ … }))]` | `folio(…)` だけ(`stanza(…)` では型エラー)。状態を共有チャネルに写す(7 章) |
+| `channels` | `channels: [layout.from(state, st => ({ … }))]` | `folio(…)` だけ(`stanza(…)` では型エラー)。状態か外の `LiveValue` を共有チャネルに写す(7 章) |
 | `stores` | `stores: [editorStore.from(state, actions)]` | `folio(…)` だけ(`stanza(…)` では型エラー)。状態とアクションをストアとして提供する(9 章) |
 
 - **状態とアクションは必ず組で宣言する。**アクションのない状態は定数で、アクションは状態なしに作れない。
@@ -265,7 +265,7 @@ stanza(({ useName }) => {
 
 ## 7. チャネル
 
-チャネルは、フォリオの状態を `<html>` の `data-*` 属性と CSS 変数に写す契約。定義を export し、フォリオやスタンザの CSS から同じ定義を import して読む。状態を書き込むのはフォリオで、定義関数が返す `channels` に `channel.from(state, 写す関数)` を並べる。
+チャネルは、フォリオの状態(または既存のコードが持つ外の値)を `<html>` の `data-*` 属性と CSS 変数に写す契約。定義を export し、フォリオやスタンザの CSS から同じ定義を import して読む。状態を書き込むのはフォリオで、定義関数が返す `channels` に `channel.from(state, 写す関数)` を並べる。
 
 ```ts
 // layout.channel.ts
@@ -303,7 +303,15 @@ style: css`
 `,
 ```
 
-- `from` に渡すのはフォリオの状態。写す関数はチャネルのキーをすべて返す。同じチャネルを `channels` に 2 回書くと例外。複数の文書で同じチャネル定義を共有できる。
+- `from` に渡すのは、フォリオの状態か、外の変わる値(`LiveValue`:`get` と `subscribe` を持つ値)。写す関数はチャネルのキーをすべて返す。同じチャネルを `channels` に 2 回書くと例外。複数の文書で同じチャネル定義を共有できる。
+- **既存のコードが持つ状態は、そのまま写せる**(フォリオに移さなくてよい)。外の値が知らせたら、そのチャネルだけを `<html>` に書き直す(フォリオは描き直さない)。購読はフォリオの `stop()` で外れる(`subscribe` が返す解除関数も呼ぶ)。
+
+  ```tsx
+  export const App = folio(() => ({
+    view: html(<body><Editor /></body>),
+    channels: [theme.from(app.themeLive, t => ({ mode: t.mode, accent: t.accent }))],
+  }));
+  ```
 - `channels` は `folio(…)` の欄。`stanza(…)` に書くと型エラー(実行時も例外)。
 - `bool` と `oneOf` は属性に写り、`is()` で読む。ほかは CSS 変数に写り、`var()` で読む。属性名は `data-<チャネル名>-<キー>`、CSS 変数名は `--<チャネル名>-<キー>`。
 - CSS 変数の種類。どれも値を検査してから書き、形の崩れた値は例外になる(`;` や `}` で宣言を抜けることはできない)。数値の種類は範囲外を丸めて収める。

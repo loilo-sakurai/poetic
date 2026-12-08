@@ -718,7 +718,7 @@ test("channels 欄:フォリオが 1 つのチャネルを書くと、定義に�
   }));
   assert.equal(def.writes.length, 1);
   assert.equal(def.writes[0]!.channel, ch);
-  assert.equal(def.writes[0]!.state, 1);
+  assert.deepEqual(def.writes[0]!.source, { state: 1 });
   assert.deepEqual(def.writes[0]!.map({ mode: "b" }), { mode: "b" });
 });
 

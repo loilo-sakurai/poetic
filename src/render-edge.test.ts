@@ -581,7 +581,8 @@ test("チャネルの from:channels に渡せるのは from が作ったもの�
   assert.throws(() => withChannels(() => [{}]), /channels には channel\.from\(state, …\) を並べます/);
   assert.throws(() => withChannels(() => ["x"]), /channels には channel\.from/);
   assert.throws(() => withChannels(({ actions }) => [ch.from(actions, () => ({ mode: "a" }) as never)]), /state のハンドルではありません/);
-  assert.throws(() => withChannels(() => [ch.from(undefined as never, () => ({ mode: "a" }) as never)]), /state のハンドルではありません/);
+  assert.throws(() => withChannels(() => [ch.from(undefined as never, () => ({ mode: "a" }) as never)]), /t\.from には、useState の状態か、get と subscribe を持つ値を渡します/);
+  assert.throws(() => withChannels(() => [ch.from({ get: () => ({}) } as never, () => ({ mode: "a" }) as never)]), /get と subscribe を持つ値/);
   let foreign: any;
   defOf(stanza(({ useState }) => { [foreign] = useState({ mode: "a" }, {}); return { view: html(jsx("p", {})) }; }));
   assert.throws(() => withChannels(() => [ch.from(foreign, () => ({ mode: "a" }) as never)]), /別のスタンザ.*のハンドルを使っています/);

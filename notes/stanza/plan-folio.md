@@ -45,6 +45,7 @@ app.mount(NoteList, document.querySelector("#notes")!);
 - `handle.mount(スタンザ, 要素, options)`
   - 今の `mount` をフォリオの持ち物にしたもの。置いたスタンザはフォリオのストアとチャネルを読む。
   - `handle.stop()` で、置いたものもまとめて止まる(W31 はこれで閉じる)。
+- `channel.from(LiveValue, map)` は実装した(log.md「チャネルの from が外の値(LiveValue)を受け取るようにした」)。`store.from` も同じ形にする。
 - `store.from(…)`
   - フォリオの `useState` に加えて、外の `LiveValue`(`get` / `subscribe`)も受ける。
   - 外の `subscribe` の解除(W16 の `adoptSubscribe`)はここで包む。判断 5(`use(store).subscribe` にも効かせるか)はここで決め直す。

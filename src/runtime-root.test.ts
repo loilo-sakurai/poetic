@@ -294,6 +294,88 @@ test("stop でチャネルの値を外しても、開発時の見張りは鳴ら
   assert.equal(errors.calls.length, 0);
 });
 
+/** 既存のコードが持つ状態の代わり:get / subscribe(signal で外れ、解除関数も返す)と、外から値を変える set */
+const externalValue = <T,>(initial: T) => {
+  let value = initial;
+  const listeners = new Set<(v: T) => void>();
+  return {
+    get: () => value,
+    subscribe(listener: (v: T) => void, options?: { signal?: AbortSignal }) {
+      listeners.add(listener);
+      options?.signal?.addEventListener("abort", () => listeners.delete(listener), { once: true });
+      return () => listeners.delete(listener);
+    },
+    set(next: T) { value = next; for (const l of [...listeners]) l(next); },
+    get listeners() { return listeners.size; },
+  };
+};
+const liveApp = (theme: ReturnType<typeof externalValue<{ mode: "list" | "grid"; gap: number }>>) =>
+  folio(() => ({ view: html(body()), channels: [layout.from(theme, t => ({ mode: t.mode, gap: t.gap, dense: false }))] }));
+
+test("チャネルの from は外の値(LiveValue)も受け取り、起動した時点の値を <html> に書く", () => {
+  const theme = externalValue({ mode: "grid" as "list" | "grid", gap: 12 });
+  track(createRoot(document.body, liveApp(theme)));
+  assert.equal(document.documentElement.getAttribute("data-lay-mode"), "grid");
+  assert.equal(document.documentElement.style.getPropertyValue("--lay-gap"), "12px");
+});
+
+test("外の値が変わると、チャネルだけを書き直す。フォリオは描き直さず、見張りも鳴らない", async () => {
+  const errors = captureErrors();
+  const theme = externalValue({ mode: "list" as "list" | "grid", gap: 8 });
+  const App = liveApp(theme);
+  track(createRoot(document.body, App));
+  assertDev();
+  await flush();
+  const before = { ...devStats().renders };
+  theme.set({ mode: "grid", gap: 20 });
+  await flush();
+  assert.equal(document.documentElement.getAttribute("data-lay-mode"), "grid");
+  assert.equal(document.documentElement.style.getPropertyValue("--lay-gap"), "20px");
+  assert.deepEqual(devStats().renders, before);
+  assert.deepEqual(devStats().violations, {});
+  assert.equal(errors.calls.length, 0);
+});
+
+test("stop すると外の値の購読を外し、その後に値が変わっても <html> に書かない", () => {
+  const theme = externalValue({ mode: "grid" as "list" | "grid", gap: 8 });
+  const root = track(createRoot(document.body, liveApp(theme)));
+  assert.equal(theme.listeners, 1);
+  root.stop();
+  assert.equal(theme.listeners, 0);
+  assert.equal(document.documentElement.hasAttribute("data-lay-mode"), false);
+  theme.set({ mode: "list", gap: 4 });
+  assert.equal(document.documentElement.hasAttribute("data-lay-mode"), false);
+  assert.equal(document.documentElement.style.getPropertyValue("--lay-gap"), "");
+});
+
+test("フォリオの状態と外の値を、別々のチャネルに同時に写せる", () => {
+  const other = createChannel("liv", { on: bool({ default: false }) });
+  const flag = externalValue(true);
+  const App = folio(({ useState }) => {
+    const [state, actions] = useState({ mode: "list" as "list" | "grid" }, { grid: () => ({ mode: "grid" as const }) });
+    return {
+      view: html(body(jsx("button", { id: "grid", onClick: actions.grid }))),
+      channels: [layout.from(state, st => ({ mode: st.mode, gap: 8, dense: false })), other.from(flag, on => ({ on }))],
+    };
+  });
+  track(createRoot(document.body, App));
+  assert.equal(document.documentElement.getAttribute("data-liv-on"), "true");
+  click(document.querySelector("#grid")!);
+  assert.equal(document.documentElement.getAttribute("data-lay-mode"), "grid");
+  assert.equal(document.documentElement.getAttribute("data-liv-on"), "true");
+  flag.set(false);
+  assert.equal(document.documentElement.getAttribute("data-liv-on"), "false");
+  assert.equal(document.documentElement.getAttribute("data-lay-mode"), "grid");
+});
+
+test("チャネルの from:外の値の型と map の型が合わなければ型エラー", () => {
+  const theme = externalValue({ mode: "grid" as "list" | "grid", gap: 8 });
+  // @ts-expect-error mode は "list" | "grid" だけ
+  folio(() => ({ view: html(body()), channels: [layout.from(theme, t => ({ mode: "tile", gap: t.gap, dense: false }))] }));
+  // @ts-expect-error 外の値に gap はない
+  folio(() => ({ view: html(body()), channels: [layout.from(externalValue({ mode: "grid" as const }), t => ({ mode: t.mode, gap: t.gap, dense: false }))] }));
+});
+
 test("stop でチャネルの値を外した後、createRoot し直すと値がまた書かれ、もう一度 stop するとまた外れる", () => {
   const el = document.documentElement;
   track(createRoot(document.body, layoutApp())).stop();

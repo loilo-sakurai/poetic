@@ -1049,3 +1049,15 @@ todo で残っていた 3 件(open-questions.md の W28〜W30)を決めて実装
   - 置く手段は `view` と `handle.mount` の 2 つ。全体導入でも部分導入でも、離れた場所には同じ書き方で置く。
   - 払うもの:`<Attach>` の中の子にはフォリオの状態を props で渡せたが、`handle.mount` の props は定数・関数・`LiveValue` だけで、フォリオの状態はストアで読む。いま `<Attach>` を使うのは keyed-list の 1 か所で、props はない。
   - 退けた案:フォリオの定義に `attach: { "#notes": html(<NoteList rows={state.bind.rows} />) }` の欄を足す。状態を props で渡せるが、置く手段が 3 つになる。
+
+## チャネルの from が外の値(LiveValue)を受け取るようにした
+
+> 問い:フォリオがない段階(と、計画の部分導入)では、既存のコードが持つ状態をチャネルに写せない。`ch.from` はフォリオの `useState` しか受けず、`provideStore` に当たるものもない。
+
+- **`channel.from(LiveValue, map)` を足した。**フォリオの `channels` 欄に、`useState` の状態と並べて書ける。書き手はフォリオ 1 つのまま。
+  - 外の値が知らせたら、そのチャネルだけを `<html>` に書き直す。フォリオは描き直さない(`renders` が増えない)。見張りは鳴らない(ランタイムの書き込みとして扱う)。
+  - 購読はフォリオの単位の `signal` で外れ、`subscribe` が返す解除関数も 1 回だけ呼ぶ(`adoptSubscribe`)。
+  - 起動時は `get()` の値を書く。定義の時点で、`HANDLE` を持つものは状態のハンドル、`get` と `subscribe` を持つものは外の値と見分ける。どちらでもなければ例外。
+- `LiveValue` の型を `runtime.ts` から `define.ts` に移した(`channel.ts` も使うため)。`poetic` からの export は変わらない。
+- テストを 5 本足した(起動時の値、変化でチャネルだけ書き直す、`stop` で購読を外す、状態と外の値の併用、型)。購読を外すと 3 本が落ちることを確かめた。`npm test` は 726 件、失敗 0。
+- 残り:`store.from(LiveValue)`(plan-folio.md)。`provideStore` と同じく、フォリオがない段階でチャネルを書く手段は作らない(計画でフォリオを必須にするため)。

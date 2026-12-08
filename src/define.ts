@@ -593,9 +593,23 @@ export type FolioComponent = { readonly [DEF]: Def; readonly [FOLIO]: true };
 
 export interface WriteEntry {
   channel: ChannelValue<Shape>;
-  state: number;
+  /** 写す元:フォリオの useState の番号か、外の変わる値(LiveValue) */
+  source: { state: number } | { live: LiveValue<unknown> };
   map: (state: any) => Record<string, unknown>;
 }
+
+/**
+ * 外から渡す、変わる値:get でいまの値を読み、subscribe で変化を知らせる(StateView と同じ形)。
+ * subscribe は options.signal の中断で外れるのが望ましい。解除関数を返せば、ランタイムが中断のときにそれも 1 回だけ呼ぶ
+ * (signal を見ないアダプタでも漏れない)。何も返さなくてもよい
+ */
+export interface LiveValue<T> {
+  get(): T;
+  subscribe(listener: (value: T) => void, options?: { signal?: AbortSignal }): (() => void) | void;
+}
+
+export const isLive = (value: unknown): value is LiveValue<unknown> =>
+  typeof value === "object" && value !== null && typeof (value as LiveValue<unknown>).get === "function" && typeof (value as LiveValue<unknown>).subscribe === "function";
 
 /** 一覧と派生の値の出どころ。自分の状態の番号か、受け取った props か、ストア("s" と番号)。 */
 export type Source = number | "needs" | `s${number}`;
@@ -857,7 +871,11 @@ function applyDefinition(def: Def, value: unknown): void {
   for (const entry of record.channels ?? []) {
     if (!(entry instanceof ChannelWrite)) throw new TypeError(`${def.id}: channels には channel.from(state, …) を並べます`);
     if (def.writes.some(w => w.channel.name === entry.channel.name)) throw new Error(`${def.id}: チャネル ${entry.channel.name} を channels に 2 回書いています`);
-    def.writes.push({ channel: entry.channel, state: handleInfo(entry.state, "state", def).index, map: entry.map });
+    // フォリオの useState の状態か、外の変わる値(get / subscribe)。ハンドルは get を持たないので、先にハンドルかを見る
+    const isHandle = typeof entry.state === "object" && entry.state !== null && HANDLE in entry.state;
+    if (!isHandle && !isLive(entry.state)) throw new TypeError(`${def.id}: ${entry.channel.name}.from には、useState の状態か、get と subscribe を持つ値を渡します`);
+    const source = isHandle ? { state: handleInfo(entry.state, "state", def).index } : { live: entry.state as LiveValue<unknown> };
+    def.writes.push({ channel: entry.channel, source, map: entry.map });
   }
   for (const entry of record.stores ?? []) {
     if (!(entry instanceof StoreProvide)) throw new TypeError(`${def.id}: stores には store.from(state, actions) を並べます`);

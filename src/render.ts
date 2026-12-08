@@ -146,7 +146,7 @@ function visitDef(def: Def, ctx: Context) {
 /** フォリオのチャネルの初期値。 */
 function writeRootValues(def: Def, ctx: Context) {
   for (const write of def.writes) {
-    const values = write.map(def.states[write.state]!.initial);
+    const values = write.map("live" in write.source ? write.source.live.get() : def.states[write.source.state]!.initial);
     for (const [key, domain] of Object.entries(write.channel.shape)) {
       const slot = write.channel.slot(key);
       const text = domain.format(values[key]);
