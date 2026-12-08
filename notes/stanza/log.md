@@ -1061,3 +1061,15 @@ todo で残っていた 3 件(open-questions.md の W28〜W30)を決めて実装
 - `LiveValue` の型を `runtime.ts` から `define.ts` に移した(`channel.ts` も使うため)。`poetic` からの export は変わらない。
 - テストを 5 本足した(起動時の値、変化でチャネルだけ書き直す、`stop` で購読を外す、状態と外の値の併用、型)。購読を外すと 3 本が落ちることを確かめた。`npm test` は 726 件、失敗 0。
 - 残り:`store.from(LiveValue)`(plan-folio.md)。`provideStore` と同じく、フォリオがない段階でチャネルを書く手段は作らない(計画でフォリオを必須にするため)。
+
+## ストアの from も外の値を受け取るようにした
+
+> 問い:チャネルと同じく、既存のコードが持つ状態をフォリオの `stores` から提供できるようにする(plan-folio.md の手順 1)。
+
+- **`store.from(LiveValue, アクションの関数)` を足した。**`provideStore(store, state, actions)` と同じ引数の形を、フォリオの `stores` 欄に書ける。フォリオの状態から提供する形(`store.from(state, actions)`)と並べてよい。
+  - 状態の型、アクションの名前と引数が契約と合わなければ型エラー(多重定義で、外の値のときはアクションを関数で受ける)。
+  - 定義の時点で、`HANDLE` を持つものは状態のハンドル、`get` と `subscribe` を持つものは外の値と見分ける。外の値に、アクションのハンドルや関数でない欄を渡すと例外。
+  - 提供の中身は `provideStore` と同じ:`get` はメソッドとして呼び(`this` を使うオブジェクトでも動く)、`subscribe` は `adoptSubscribe` で包む。`use(store).subscribe` も同じ包みを通るので、判断 5(W16 の範囲)は閉じた。
+  - 提供はフォリオの単位の `signal` で終わる。終わったときの扱い(読んでいる単位を止める)は今までと同じ。
+- テストを 5 本と誤用の確認を足した。`get` を外した形と購読を外した形で 4 本が落ちることを確かめた。`npm test` は 731 件、失敗 0。
+- `provideStore` はまだ残す(計画の手順 3 で外す)。

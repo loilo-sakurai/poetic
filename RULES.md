@@ -612,6 +612,14 @@ export const StatusBar = stanza(({ useStore, useDerive }) => {
 
 - **契約は `createStore<状態, アクション>(名前)`。**アクションは引数を受け取って何も返さない関数の型で書く(interface でよい)。
 - **提供はフォリオの `stores` 欄。**`store.from(state, actions)` の状態とアクションの型が契約と合わなければ型エラー。同じストアを 2 回書くと例外。`stanza(…)` に `stores` を書くと型エラー。
+- **既存のコードが持つ状態も、フォリオから提供できる**(`useState` に移さなくてよい)。`store.from(外の値, アクションの関数)` と書く。外の値は `get` / `subscribe` を持つ値(`LiveValue`)、アクションは契約の名前ごとの関数。外の値が知らせたら、`useStore` したスタンザを描き直す。購読はフォリオの `stop()` で外れる(`subscribe` が返す解除関数も呼ぶ)。
+
+  ```tsx
+  export const App = folio(() => ({
+    view: html(<body><Workbench /></body>),
+    stores: [editorStore.from(app.editorLive, { open: id => app.open(id), save: () => app.save() })],
+  }));
+  ```
 - **読むのは `useStore(store)`。**`editor.bind.x` は自分の状態と同じように束縛・条件・`.with(…)` の引数に使え、`useEach(editor, …)` / `useDerive(editor, …)` の元にできる。`editor.actions.x` は操作(`.with(…)` も可、子の props にも渡せる)。`connect` では `use(editor)` で `get()` / `subscribe()` / `actions`。
 - **ストアが変わると、`useStore` したスタンザを描き直す。**値の変わらない束縛は DOM を書かない。一覧の行のように数の多いスタンザは `useStore` せず、一覧が `useStore` して行に props で渡す(行は差分で描き直される)。
 - **提供は文書にストアごと 1 つ。**`createRoot` の時点で、フォリオから辿ったスタンザが `useStore` するストアをフォリオが提供していなければ例外。`mount` で置いたスタンザは、置いた時点で提供がなければ例外。

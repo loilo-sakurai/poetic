@@ -409,8 +409,15 @@ function start(def: Def, root: Element, parentSignal: AbortSignal, deps: Record<
   if (def.needs && !deps) throw new Error(`${def.id} は定義関数の引数で props を受け取りますが、置き場所で属性が渡されていません`);
   // フォリオが提供するストア(子が起動する前に)
   for (const p of def.provides) {
-    const cell = inst.states[p.state]!;
-    provide(p.store, { get: cell.get, subscribe: cell.subscribe as StoreEntry["subscribe"], actions: Object.freeze(inst.actions[p.actions]!), by: `フォリオ ${def.id}`, readers: new Set() }, inst.signal);
+    const by = `フォリオ ${def.id}`;
+    if ("live" in p.source) {
+      // 外の値:get はメソッドとして呼び、subscribe は解除関数も中断のときに呼ぶ(provideStore と同じ)
+      const live = p.source.live;
+      provide(p.store, { get: () => live.get(), subscribe: adoptSubscribe(live) as StoreEntry["subscribe"], actions: p.source.actions as StoreEntry["actions"], by, readers: new Set() }, inst.signal);
+      continue;
+    }
+    const cell = inst.states[p.source.state]!;
+    provide(p.store, { get: cell.get, subscribe: cell.subscribe as StoreEntry["subscribe"], actions: Object.freeze(inst.actions[p.source.actions]!), by, readers: new Set() }, inst.signal);
   }
   // 外の値(LiveValue)を写すチャネル。変わったら、そのチャネルだけを書き直す(フォリオは描き直さない)
   for (const write of def.writes) {

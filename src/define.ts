@@ -232,10 +232,13 @@ export class StoreContract<S extends object = object, A extends StoreActions<A> 
   readonly name: string;
   constructor(name: string) { this.name = name; }
   /**
-   * フォリオの状態とアクションでストアを提供する(フォリオの stores 欄に並べる):
-   * `stores: [editorStore.from(state, actions)]`。状態の型と、アクションの引数の型が契約と合わなければ型エラー
+   * ストアを提供する(フォリオの stores 欄に並べる)。状態の型と、アクションの引数の型が契約と合わなければ型エラー。
+   * - フォリオの状態とアクション:`stores: [editorStore.from(state, actions)]`
+   * - 外の変わる値(LiveValue:既存のコードが持つ状態)と、契約の名前ごとの関数:`editorStore.from(app.editorLive, { open: id => app.open(id), save: () => app.save() })`
    */
-  from(state: StateHandle<S>, actions: { readonly [K in keyof A]: ActionRef<Parameters<A[K]>> }): StoreProvide {
+  from(state: StateHandle<S>, actions: { readonly [K in keyof A]: ActionRef<Parameters<A[K]>> }): StoreProvide;
+  from(source: LiveValue<S>, actions: A): StoreProvide;
+  from(state: unknown, actions: unknown): StoreProvide {
     return new StoreProvide(this as StoreContract, state, actions);
   }
 }
@@ -635,8 +638,8 @@ export interface Def {
   connects: ((tools: ConnectTools) => void)[];
   /** useStore したストア(番号は束縛の場所 "s0" の番号) */
   stores: StoreContract[];
-  /** フォリオが stores 欄で提供したストア。state / actions は自分の useState の番号 */
-  provides: { store: StoreContract; state: number; actions: number }[];
+  /** フォリオが stores 欄で提供したストア。元は自分の useState の番号か、外の変わる値と関数のアクション */
+  provides: { store: StoreContract; source: { state: number; actions: number } | { live: LiveValue<object>; actions: Readonly<Record<string, (...args: any[]) => void>> } }[];
   sealed: boolean;
 }
 
@@ -880,7 +883,17 @@ function applyDefinition(def: Def, value: unknown): void {
   for (const entry of record.stores ?? []) {
     if (!(entry instanceof StoreProvide)) throw new TypeError(`${def.id}: stores には store.from(state, actions) を並べます`);
     if (def.provides.some(p => p.store === entry.store)) throw new Error(`${def.id}: ストア ${entry.store.name} を stores に 2 回書いています`);
-    def.provides.push({ store: entry.store, state: handleInfo(entry.state, "state", def).index, actions: handleInfo(entry.actions, "actions", def).index });
+    // フォリオの useState の状態か、外の変わる値(get / subscribe)。ハンドルは get を持たないので、先にハンドルかを見る
+    const isHandle = typeof entry.state === "object" && entry.state !== null && HANDLE in entry.state;
+    if (isHandle) {
+      def.provides.push({ store: entry.store, source: { state: handleInfo(entry.state, "state", def).index, actions: handleInfo(entry.actions, "actions", def).index } });
+      continue;
+    }
+    if (!isLive(entry.state)) throw new TypeError(`${def.id}: ${entry.store.name}.from には、useState の状態か、get と subscribe を持つ値を渡します`);
+    const fns = entry.actions;
+    const plain = typeof fns === "object" && fns !== null && !(HANDLE in fns) && Object.values(fns).every(f => typeof f === "function");
+    if (!plain) throw new TypeError(`${def.id}: ${entry.store.name}.from に外の値を渡すときは、アクションを契約の名前ごとの関数で渡します({ save: () => … })`);
+    def.provides.push({ store: entry.store, source: { live: entry.state as LiveValue<object>, actions: Object.freeze({ ...(fns as Record<string, (...args: any[]) => void>) }) } });
   }
 }
 

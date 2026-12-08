@@ -91,6 +91,81 @@ test("stores に store.from(…) 以外を並べると例外になる", () => {
   assert.throws(() => createRoot(document.body, Bad), /store\.from|from\(state, actions\)/);
 });
 
+// ---- フォリオの stores に外の値(LiveValue)を渡す ----
+
+/** 外の値を counterStore として提供し、#app に Show を置くフォリオ */
+const liveApp = (state: ReturnType<typeof live<CounterState>>, actions: { bump(): void; add(id: string): void }) =>
+  folio(() => ({
+    view: html(jsx("body", { children: jsx(Attach, { to: "#app", children: jsx(Show, {}) }) })),
+    stores: [counterStore.from(state, actions)],
+  }));
+
+test("store.from(LiveValue):useStore するスタンザが外の値を束縛し、アクションの関数で外の状態が変わる", () => {
+  withApp();
+  const state = live(initial());
+  track(createRoot(document.body, liveApp(state, { bump: () => state.set({ ...state.get(), n: state.get().n + 1 }), add: () => {} })));
+  const app = document.querySelector("#app")!;
+  assert.equal(app.querySelector("output")?.textContent, "5");
+  click(app.querySelector("button")!);
+  assert.equal(state.get().n, 6);
+  assert.equal(app.querySelector("output")?.textContent, "6");
+});
+
+test("store.from(LiveValue):外の状態を変えて通知すると、束縛・派生・一覧が描き直される。mount したスタンザも読める", () => {
+  withApp();
+  const state = live(initial());
+  track(createRoot(document.body, liveApp(state, { bump() {}, add() {} })));
+  const place = host();
+  track(mount(Show, place));
+  state.set({ n: 9, items: [{ id: "a", text: "A" }] });
+  for (const root of [document.querySelector("#app")!, place]) {
+    assert.equal(root.querySelector("output")?.textContent, "9");
+    assert.equal(root.querySelector("em")?.textContent, "n=9");
+    assert.deepEqual(texts(root, "li"), ["A"]);
+  }
+});
+
+test("store.from(LiveValue):フォリオを stop すると提供が終わり、外の値の購読も外れる(解除関数も呼ぶ)", () => {
+  withApp();
+  const state = live(initial());
+  let offs = 0;
+  const counted = { get: () => state.get(), subscribe: (l: (v: CounterState) => void, o?: { signal?: AbortSignal }) => { const off = state.subscribe(l, o); return () => { offs++; off(); }; } };
+  const App = folio(() => ({
+    view: html(jsx("body", { children: jsx(Attach, { to: "#app", children: jsx(Show, {}) }) })),
+    stores: [counterStore.from(counted, { bump() {}, add() {} })],
+  }));
+  const root = createRoot(document.body, App);
+  assert.equal(offs, 0);
+  root.stop();
+  assert.ok(offs >= 1);
+  assert.equal(document.querySelector("#app output"), null);
+  assert.throws(() => mount(Show, host()), /一度提供されましたが、その提供は終わっています/);
+  track(provideStore(counterStore, live(initial()), { bump() {}, add() {} }));   // 提供し直せる
+});
+
+test("store.from(LiveValue):get はメソッドとして呼ぶ(this を使う既存のオブジェクトでも動く)", () => {
+  withApp();
+  const model = {
+    value: initial(),
+    listeners: new Set<(v: CounterState) => void>(),
+    get() { return this.value; },
+    subscribe(l: (v: CounterState) => void) { this.listeners.add(l); return () => this.listeners.delete(l); },
+  };
+  track(createRoot(document.body, liveApp(model as never, { bump() {}, add() {} })));
+  assert.equal(document.querySelector("#app output")?.textContent, "5");
+});
+
+test("store.from(LiveValue):状態の型やアクションの名前・引数が契約と合わなければ型エラー", () => {
+  const state = live(initial());
+  // @ts-expect-error 状態の型が契約と違う
+  counterStore.from(live({ n: "x" }), { bump() {}, add() {} });
+  // @ts-expect-error アクション add がない
+  counterStore.from(state, { bump() {} });
+  // @ts-expect-error add の引数は string
+  counterStore.from(state, { bump() {}, add(_id: number) {} });
+  counterStore.from(state, { bump() {}, add(_id: string) {} });
+});
+
 // ---- provideStore ----
 
 test("provideStore:useStore するスタンザが値を束縛し、アクションで外の状態が変わる", () => {

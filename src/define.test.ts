@@ -667,8 +667,7 @@ test("StoreContract.from:状態とアクションを持つ提供を返す。フ�
   }));
   assert.equal(def.provides.length, 1);
   assert.equal(def.provides[0]!.store, store);
-  assert.equal(def.provides[0]!.state, 0);
-  assert.equal(def.provides[0]!.actions, 0);
+  assert.deepEqual(def.provides[0]!.source, { state: 0, actions: 0 });
 });
 
 test("stores の誤用:提供でない値、2 回の提供(render.test.ts にも同じ確認がある)、別のスタンザの状態・アクション、状態でない取っ手は例外", () => {
@@ -687,7 +686,13 @@ test("stores の誤用:提供でない値、2 回の提供(render.test.ts にも
   assert.throws(make(s => [store.from(s, foreign.actions)]), /別のスタンザ\(.+\)のハンドルを使っています/);
   assert.throws(make(s => [store.from(s, s)]), /actions のハンドルではありません/);
   assert.throws(make((_, a) => [store.from(a, a)]), /state のハンドルではありません/);
-  assert.throws(make(() => [store.from({} as never, {} as never)]), /state のハンドルではありません/);
+  assert.throws(make(() => [store.from({} as never, {} as never)]), /c2\.from には、useState の状態か、get と subscribe を持つ値を渡します/);
+  // 外の値には、アクションを関数で渡す(フォリオのアクションのハンドルや、関数でない欄は例外)
+  const outside = { get: () => ({ n: 0 }), subscribe: () => {} };
+  assert.throws(make((_, a) => [store.from(outside, a)]), /アクションを契約の名前ごとの関数で渡します/);
+  assert.throws(make(() => [store.from(outside, { add: 1 } as never)]), /アクションを契約の名前ごとの関数で渡します/);
+  assert.throws(make(() => [store.from(outside, null as never)]), /アクションを契約の名前ごとの関数で渡します/);
+  assert.equal(make(() => [store.from(outside, { add: () => {} })])().provides.length, 1);
   // 別々の契約なら、複数提供できる
   const other = createStore<{ n: number }, { add(n: number): void }>("c3");
   assert.equal(make((s, a) => [store.from(s, a), other.from(s, a)])().provides.length, 2);

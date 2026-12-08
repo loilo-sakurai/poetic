@@ -45,10 +45,8 @@ app.mount(NoteList, document.querySelector("#notes")!);
 - `handle.mount(スタンザ, 要素, options)`
   - 今の `mount` をフォリオの持ち物にしたもの。置いたスタンザはフォリオのストアとチャネルを読む。
   - `handle.stop()` で、置いたものもまとめて止まる(W31 はこれで閉じる)。
-- `channel.from(LiveValue, map)` は実装した(log.md「チャネルの from が外の値(LiveValue)を受け取るようにした」)。`store.from` も同じ形にする。
-- `store.from(…)`
-  - フォリオの `useState` に加えて、外の `LiveValue`(`get` / `subscribe`)も受ける。
-  - 外の `subscribe` の解除(W16 の `adoptSubscribe`)はここで包む。判断 5(`use(store).subscribe` にも効かせるか)はここで決め直す。
+- `channel.from(LiveValue, map)` と `store.from(LiveValue, 関数のアクション)` は実装した(log.md「チャネルの from が外の値(LiveValue)を受け取るようにした」「ストアの from も外の値を受け取るようにした」)。
+  - 外の `subscribe` は `adoptSubscribe` で包む。`use(store).subscribe` も同じ包みを通るので、判断 5 は閉じた。
 
 ## 変えるところ
 
@@ -60,7 +58,7 @@ app.mount(NoteList, document.querySelector("#notes")!);
 
 ## 進め方(案)
 
-1. `store.from(LiveValue)` を足す。
+1. ~~`store.from(LiveValue)` を足す。~~(済)
 2. `createRoot(フォリオ, 根?)` と `handle.mount` を足し、置き場所の検査を入れる。
 3. 単独の `mount`、`provideStore`、`<Attach>` を外し、テストと examples(keyed-list ほか)を移す。
 4. RULES.md、README を書き直す。
