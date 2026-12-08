@@ -17,7 +17,8 @@
 1. **フォリオは必須。**スタンザは必ずフォリオに属する。単独の `mount` と `provideStore` はなくす。
 2. **フォリオは文書に 1 つのまま。**独立したフォリオを 1 つのページに複数置く案(Q1 の (b))は取り下げた。入口の一本化に複数は要らない。使い道(下の「複数フォリオを入れるとき」)が出てから入れる。
 3. **チャネルは今と同じく `<html>` に書く。**セレクタも `:root` のまま。
-4. **`handle.mount` で置けるのは、フォリオが管理していない DOM だけ。**静的な HTML か、島の中。フォリオが置いたノードの中(島を除く)に置こうとしたら例外にする。島の中への `mount`(リッチテキストのメンションなど)は今と同じく使える。
+4. **`<Attach to>` をなくし、`handle.mount` に吸収する。**フォリオの `view` は根の直下(根の末尾に足す)だけ。離れた場所には `handle.mount` で置く(log.md「フォリオの view / style は残し、Attach をなくす」)。
+5. **`handle.mount` で置けるのは、フォリオが管理していない DOM だけ。**静的な HTML か、島の中。フォリオが置いたノードの中(島を除く)に置こうとしたら例外にする。島の中への `mount`(リッチテキストのメンションなど)は今と同じく使える。
 
 ## 形
 
@@ -32,8 +33,9 @@ editor.mount(Toolbar, document.querySelector("#toolbar")!);   // 後からでも
 editor.mount(Outline, paneEl);
 editor.stop();                                                // 置いたものをすべて止めて外す
 
-// 全体導入:手順は同じ。view で <body> を引き継ぐ
+// 全体導入:手順は同じ。view で <body> を引き継ぎ、離れた場所は mount で置く(<Attach> の代わり)
 const app = createRoot(App, document.body);
+app.mount(NoteList, document.querySelector("#notes")!);
 ```
 
 - `createRoot(フォリオ, 根?)`
@@ -50,16 +52,16 @@ const app = createRoot(App, document.body);
 ## 変えるところ
 
 - **ランタイムの状態はモジュールに 1 組のまま。**フォリオのインスタンスに移す作業は要らない。
-- **`mount` をフォリオの持ち物にする。**置いたノードと購読をフォリオの後片付けにつなぐ。置き場所の検査(決めたこと 4)を足す。
+- **`mount` をフォリオの持ち物にする。**置いたノードと購読をフォリオの後片付けにつなぐ。置き場所の検査(決めたこと 5)を足す。
 - **ストアの解決。**`createRoot` の時点の「提供漏れ」の検査を、`mount` のときにも行う(後から置くスタンザが、フォリオの提供していないストアを読む場合)。
-- **なくすもの。**単独の `mount`、`provideStore`。
+- **なくすもの。**単独の `mount`、`provideStore`、`<Attach>`(と `renderFolio` の置き先ごとの組み分け、to のセレクタの検査)。
 - **書き直すもの。**RULES.md 9 章、README、examples、mount とストアのテスト。
 
 ## 進め方(案)
 
 1. `store.from(LiveValue)` を足す。
 2. `createRoot(フォリオ, 根?)` と `handle.mount` を足し、置き場所の検査を入れる。
-3. 単独の `mount` と `provideStore` を外し、テストと examples を移す。
+3. 単独の `mount`、`provideStore`、`<Attach>` を外し、テストと examples(keyed-list ほか)を移す。
 4. RULES.md、README を書き直す。
 
 費用:M。
@@ -76,5 +78,5 @@ const app = createRoot(App, document.body);
 
 - **ストアはフォリオごと**(Vue の `app.provide` と同じ)。同じ契約を 2 つのフォリオが提供してよく、スタンザは自分のフォリオのものだけを読む。共有するときは外の `LiveValue` を両方の `stores` に渡す(Pinia を 2 つのアプリに `use` するのと同じ)。
 - **チャネルは書き手を 1 つに。**同じチャネルを書くフォリオは文書に 1 つで、2 つ目は `createRoot` で例外。読むのはどのフォリオからでもよい(CSS のセレクタは書き手を区別できず、2 つが書くと「近いほうを優先」もできないため)。
-- **入れ子にしない。**`mount` は管理外の DOM だけ(決めたこと 4 と同じ)。
+- **入れ子にしない。**`mount` は管理外の DOM だけ(決めたこと 5 と同じ)。
 - このとき、ランタイムの状態(根の要素、置いたノード、チャネルの記録)をフォリオのインスタンスに移す。どこが壊れるかは log.md「stop の約束を決め、複数フォリオを調べた」で調べてある。

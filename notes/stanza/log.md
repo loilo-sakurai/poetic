@@ -1032,7 +1032,7 @@ todo で残っていた 3 件(open-questions.md の W28〜W30)を決めて実装
 - **`handle.mount` は管理外の DOM だけ。**静的な HTML か島の中。フォリオが置いたノードの中は例外。
 - **複数を入れるときの形も決めた**(Q2〜Q4 の答え):ストアはフォリオごと(Vue の `app.provide` がアプリごとなのと同じ。共有は外の `LiveValue` を両方に渡す。Pinia を 2 つのアプリに `use` する形)。チャネルは書き手を文書に 1 つにし、読むのはどこからでもよい。入れ子にしない。
 
-## フォリオの view / style は残し、Attach を子の属性にする
+## フォリオの view / style は残し、Attach をなくす
 
 > 問い 1:部分導入を普通として、フォリオから `view` / `style` をなくし、全体導入も `handle.mount(Shell, document.body)` にしたらどうか。
 
@@ -1041,6 +1041,11 @@ todo で残っていた 3 件(open-questions.md の W28〜W30)を決めて実装
 > 問い 2:`<Attach to="#notes"><NoteList /></Attach>` と包むのが気になる。なぜこうなったか。
 
 - **経緯。**ページの `view` には置き場所しか書けず、`<Mount target>` で「この要素に、これらを足す」と包んでいた。`createRoot` にしたとき名前だけ `<Attach to>` に変え、その後「根の直下の子は根の末尾に足す」にしたので、包む形は離れた場所のためだけに残った。包むのは置き場所が主だった頃の名残。
-- **子の属性にする:`<NoteList attach="#notes" />`。**`present` と同じ置き場所の属性で、要素にもスタンザにも書ける。根の直下の子は「根の末尾に足す」が基本で、`attach` はその子だけ置き先を変える、と読める。
-  - 他の FW(Vue の `<Teleport to>`、Solid の `<Portal mount>`、React の `createPortal`)は包むが、どれも木のどこにでも書ける抜け道。Poetic のは根の直下だけなので、子 1 つの属性で足りる。
-  - 名前は `attach`(今の語のまま)。`into`、`to` も候補だった。`to` は子に単独で付くと何の to か分かりにくい。
+- **いったん子の属性(`<NoteList attach="#notes" />`)にすると決めたが、取り下げた。**
+  - 属性にしても DOM の並びは今と同じ(置き先ごとに末尾へ、同じ置き先の中は書いた順)。ただ `<A /><B attach="#notes" /><C />` は、JSX では B が A と C の間に見え、DOM の並びと読み違える。包む形なら置き先ごとにまとまるので起きにくい。防ぐには「同じ置き先の子は続けて書く」「置き先は空の要素にする」の検査が要る。
+  - 他の FW(Vue の `<Teleport to>`、Solid の `<Portal mount>`、React の `createPortal`)は木のどこにでも書ける抜け道だが、Poetic の Attach は根の直下にしか書けない。スタンザの木の中で離れた場所に置きたい場面は普通はない。
+- **`<Attach>` をなくし、`handle.mount` に吸収する。**`createRoot(App, document.body)` の戻り値で `app.mount(NoteList, document.querySelector("#notes")!)` と置く(plan-folio.md の `handle.mount` と同じもの)。
+  - フォリオの `view` は「根の直下 = 根の末尾に足す」だけになり、JSX の並びがそのまま DOM の並び。順番の検査は要らない。
+  - 置く手段は `view` と `handle.mount` の 2 つ。全体導入でも部分導入でも、離れた場所には同じ書き方で置く。
+  - 払うもの:`<Attach>` の中の子にはフォリオの状態を props で渡せたが、`handle.mount` の props は定数・関数・`LiveValue` だけで、フォリオの状態はストアで読む。いま `<Attach>` を使うのは keyed-list の 1 か所で、props はない。
+  - 退けた案:フォリオの定義に `attach: { "#notes": html(<NoteList rows={state.bind.rows} />) }` の欄を足す。状態を props で渡せるが、置く手段が 3 つになる。
