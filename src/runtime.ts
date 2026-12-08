@@ -81,7 +81,7 @@ function provide(store: StoreContract, entry: StoreEntry, signal: AbortSignal) {
  */
 export function provideStore<S extends object, A extends StoreActions<A>>(store: StoreContract<S, A>, state: LiveValue<S>, actions: A): () => void {
   const own = new AbortController();
-  provide(store as StoreContract, { get: state.get, subscribe: state.subscribe as StoreEntry["subscribe"], actions: Object.freeze({ ...actions }) as StoreEntry["actions"], by: "provideStore", readers: new Set() }, AbortSignal.any([app.signal, own.signal]));
+  provide(store as StoreContract, { get: state.get, subscribe: adoptSubscribe(state) as StoreEntry["subscribe"], actions: Object.freeze({ ...actions }) as StoreEntry["actions"], by: "provideStore", readers: new Set() }, AbortSignal.any([app.signal, own.signal]));
   return () => own.abort();
 }
 
@@ -192,10 +192,36 @@ export function createRoot(el: Element, App: FolioComponent): RootHandle {
   return { element: el, stop: () => own.abort() };
 }
 
-/** 外から渡す、変わる値:get でいまの値を読み、subscribe で変化を知らせる(StateView と同じ形) */
+/**
+ * 外から渡す、変わる値:get でいまの値を読み、subscribe で変化を知らせる(StateView と同じ形)。
+ * subscribe は options.signal の中断で外れるのが望ましい。解除関数を返せば、ランタイムが中断のときにそれも 1 回だけ呼ぶ
+ * (signal を見ないアダプタでも漏れない)。何も返さなくてもよい
+ */
 export interface LiveValue<T> {
   get(): T;
-  subscribe(listener: (value: T) => void, options?: { signal?: AbortSignal }): () => void;
+  subscribe(listener: (value: T) => void, options?: { signal?: AbortSignal }): (() => void) | void;
+}
+
+/**
+ * 外の subscribe を包む(source のメソッドとして呼ぶ)。戻り値が関数なら、signal の中断か、包んだ側の戻り値の呼び出しの、先に来たほうで 1 回だけ呼ぶ。
+ * signal を尊重するアダプタで二重に外れても、アダプタの解除関数は 1 回しか呼ばない。戻り値は常に関数
+ */
+function adoptSubscribe<T>(source: LiveValue<T>) {
+  return (listener: (value: T) => void, options?: { signal?: AbortSignal }): (() => void) => {
+    const result = source.subscribe(listener, options);
+    if (typeof result !== "function") return () => {};
+    const signal = options?.signal;
+    let done = false;
+    const off = () => {
+      if (done) return;
+      done = true;
+      signal?.removeEventListener("abort", off);
+      result();
+    };
+    if (signal?.aborted) off();
+    else signal?.addEventListener("abort", off, { once: true });
+    return off;
+  };
 }
 /** mount の props。関数はそのまま、値は定数か、変わる値(LiveValue) */
 export type MountProps<N> = { readonly [K in keyof N]: N[K] extends (...args: any[]) => unknown ? N[K] : N[K] | LiveValue<N[K]> };
@@ -254,7 +280,7 @@ export function mount<N>(stanza: StanzaComponent<any, N>, element: Element, ...[
     for (const [name, value] of Object.entries(props)) {
       if (isLive(value)) {
         Object.defineProperty(deps, name, { enumerable: true, get: () => value.get() });
-        value.subscribe(() => { if (inst) update(inst); }, { signal });
+        adoptSubscribe(value)(() => { if (inst) update(inst); }, { signal });
       } else {
         deps[name] = value;
       }
