@@ -1148,3 +1148,12 @@ todo で残っていた 3 件(open-questions.md の W28〜W30)を決めて実装
 - **`.tsx` は UI(スタンザとフォリオ)で、接尾辞を付けない。**`xxx.stanza.tsx` → `xxx.tsx`、`app.folio.tsx` → `app.tsx`。スタンザかフォリオかは `stanza(…)` / `folio(…)` で分かる。フォリオは `view` がなくても `app.tsx`。
 - **`.ts` は役割を `.` で付ける。**`xxx-model.ts` → `xxx.model.ts`。`.channel.ts`、`.store.ts` は今のまま。JSX を持たないので、Node の `--test` から読める。
 - 12 の例の 37 ファイルを `git mv` で名前を変え、import を直した。RULES.md 2 章の表と規則、本文の例、README を直した。open-questions.md の W2(JSX の設定の範囲)は、接尾辞で絞る案が使えなくなったので、プラグマの案だけにした。
+
+## 開いたままの閉じた項目を閉じた
+
+open-questions.md で、作業で解消したのに開いたままだった項目を閉じた。
+- W14(`runtime.ts` にテストがない):`src/runtime-*.test.ts` の 12 ファイルが、差分、並べ直し、条件、委譲、`useTask`、`mount`、ストアを確かめている。
+- W16(購読の解除が相手まかせ):`adoptSubscribe` で閉じていた(判断 5)。
+- W31(フォリオの `stop` で `mount` が止まらない):`handle.mount` で閉じていた。
+- 入口の一本化:計画をすべて実装した。
+- 導入の 10(パッケージとして使えない):`exports` とプラグインの削除で解消。Electron のカスタムプロトコルだけ残る。
