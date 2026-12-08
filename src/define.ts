@@ -37,6 +37,13 @@ export class Binding<T = unknown> {
     const field = this.key === undefined ? "" : `.${this.key}`;
     return `${this.test?.not ? "!" : ""}${this.source}${field}${eq}`;
   }
+  /**
+   * 束縛は値ではない。`${b}` や "t" + b で文字列にすると、黙って "[object Object]" になるので、例外にする(W21)。
+   * テキストは要素のただ 1 つの子に書き(<span>{x.bind.a}</span>)、組み合わせた値は useDerive で作る
+   */
+  [Symbol.toPrimitive](): never {
+    throw new Error(`${this.owner.id}: 束縛(${this.path})は値ではないので、文字列や数値にできません。テキストは <span>{x.bind.a}</span> のように要素のただ 1 つの子に書き、組み合わせた値は useDerive で作ります`);
+  }
   /** 値が value と等しいか:`<DocView present={props.bind.kind.is("doc")} />` */
   is(value: T): Binding<boolean> {
     if (this.test) throw new Error(`${this.owner.id}: is(…) は束縛そのものに付けます(${this.key})`);

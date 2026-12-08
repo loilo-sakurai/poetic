@@ -260,12 +260,27 @@ test("ActionRef.with:束縛か名前付きの値を渡す。元の参照は変�
   }));
 });
 
+test("束縛は文字列や数値にできない(`${b}`、\"t\" + b、String(b) は例外)。黙って [object Object] にならない", () => {
+  defOf(stanza(({ useState }) => {
+    const [state] = useState({ title: "a", n: 1 }, {});
+    const b = state.bind.title as unknown;
+    assert.throws(() => `${b}`, /束縛\(0\.title\)は値ではないので、文字列や数値にできません/);
+    assert.throws(() => "t" + (b as string), /文字列や数値にできません/);
+    assert.throws(() => String(b), /文字列や数値にできません/);
+    assert.throws(() => +(state.bind.n as unknown as number), /束縛\(0\.n\)は値ではない/);
+    assert.throws(() => `${state.bind.title.is("x")}`, /束縛\(0\.title=%22x%22\)/);
+    // 比べるのは is(…)、等しいかの判定はオブジェクトとしての同一性(文字列にしない)
+    assert.equal(state.bind.title === state.bind.title, false);
+    return { view: html(jsx("p", {})) };
+  }));
+});
+
 test("ActionRef.with の誤用:束縛でも欄のオブジェクトでもない値、欄に書けない値は例外", () => {
   defOf(stanza(({ useState }) => {
     const [state, actions] = useState({ id: "" }, { pick: (st, _id: unknown) => st });
     const pick = actions.pick as ActionRef<[unknown]>;
     for (const bad of ["x", 1, null, undefined, true, [], [state.bind.id]]) {
-      assert.throws(() => pick.with(bad as never), /束縛か、欄ごとの値のオブジェクトを渡します/, String(bad));
+      assert.throws(() => pick.with(bad as never), /束縛か、欄ごとの値のオブジェクトを渡します/, typeof bad);
     }
     assert.throws(() => pick.with({ f: undefined } as never), /with の f に書けるのは/);
     assert.throws(() => pick.with({ f: {} } as never), /with の f に書けるのは/);
