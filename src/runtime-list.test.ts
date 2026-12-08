@@ -38,7 +38,7 @@ test("createRoot でも、初期の行が描かれ、項目の変化に追従す
   const { List, control } = elementList([item("a"), item("b")]);
   const App = folio(() => ({ view: html(jsx("body", { children: jsx(Attach, { to: "#app", children: jsx(List, {}) }) })) }));
   document.body.replaceChildren(Object.assign(document.createElement("div"), { id: "app" }));
-  track(createRoot(document.body, App));
+  track(createRoot(App, document.body));
   assert.deepEqual(texts(document), ["A", "B"]);
   const [a] = lis(document);
   control.set([item("c"), item("a", "A2")]);
@@ -50,7 +50,7 @@ test("createRoot でも、キーが空文字の行は初期の行がそのまま
   const { List, control } = elementList([item(""), item("b")]);
   const App = folio(() => ({ view: html(jsx("body", { children: jsx(Attach, { to: "#app", children: jsx(List, {}) }) })) }));
   document.body.replaceChildren(Object.assign(document.createElement("div"), { id: "app" }));
-  track(createRoot(document.body, App));
+  track(createRoot(App, document.body));
   assert.deepEqual(lis(document).map(li => li.getAttribute("data-key")), ["", "b"]);
   const [empty] = lis(document);
   control.set([item("b"), item("", "E2")]);
@@ -63,7 +63,7 @@ test("createRoot でも、present で出し入れする要素の中の一覧(fil
   const { Tree, control } = treeApp([leaf("src", files(["a", "b"]))]);
   const App = folio(() => ({ view: html(jsx("body", { children: jsx(Attach, { to: "#app", children: jsx(Tree, {}) }) })) }));
   document.body.replaceChildren(Object.assign(document.createElement("div"), { id: "app" }));
-  track(createRoot(document.body, App));
+  track(createRoot(App, document.body));
   const src = document.querySelector("#app > ul > li")!;
   assert.equal(src.querySelector("ul"), null);
   toggle(src);
@@ -103,7 +103,7 @@ for (const via of ["mount", "createRoot"] as const) {
     if (via === "mount") return track(mount(List, host())).element;
     const App = folio(() => ({ view: html(jsx("body", { children: jsx(Attach, { to: "#app", children: jsx(List, {}) }) })) }));
     document.body.replaceChildren(Object.assign(document.createElement("div"), { id: "app" }));
-    track(createRoot(document.body, App));
+    track(createRoot(App, document.body));
     return document.querySelector("#app")!;
   };
 

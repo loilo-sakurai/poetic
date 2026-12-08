@@ -556,7 +556,12 @@ export interface StanzaDefinition {
  * フォリオの定義関数が返すもの(`folio(…)`)。view の根は既存の <html> か <body> で、
  * スタンザの欄に加えて、文書全体に効く欄を書ける。
  */
-export interface FolioDefinition extends Omit<StanzaDefinition, "channels" | "stores"> {
+export interface FolioDefinition extends Omit<StanzaDefinition, "channels" | "stores" | "view"> {
+  /**
+   * 引き継ぐ根(<html> / <body>)と、そこに足す中身:`view: html(<body><Sidebar /></body>)`。createRoot(App, document.body) で起動する。
+   * 書かなければ、根を持たない「置き場所だけのフォリオ」になり、createRoot(App) で起動して handle.mount で置く
+   */
+  view?: View;
   /** 状態を共有チャネルに写す:`channels: [layout.from(state, st => ({ … }))]`。<html> の data-* と CSS 変数になる */
   channels?: readonly ChannelWrite[];
   /** 状態とアクションをストアとして提供する:`stores: [editorStore.from(state, actions)]`。どの深さのスタンザも useStore で読める */
@@ -856,9 +861,16 @@ function applyDefinition(def: Def, value: unknown): void {
       throw new TypeError(`${def.id}: 定義に ${key} は書けません(書けるのは ${allowed.join("、")})${hint}`);
     }
   }
-  if (!record.view || typeof record.view !== "object") throw new TypeError(`${def.id}: view にはマークアップを渡します(view: html(<div>…</div>))`);
+  const viewless = def.kind === "folio" && record.view === undefined;
+  if (!viewless && (!record.view || typeof record.view !== "object")) throw new TypeError(`${def.id}: view にはマークアップを渡します(view: html(<div>…</div>))`);
   if (record.style !== undefined && typeof record.style !== "string") throw new TypeError(`${def.id}: style には css\`…\` を渡します`);
   if (record.connect !== undefined && typeof record.connect !== "function") throw new TypeError(`${def.id}: connect には関数を渡します`);
+  if (viewless) {
+    // 置き場所だけのフォリオ:根がないので、style の範囲もない
+    if (record.style !== undefined) throw new TypeError(`${def.id}: view のないフォリオには style を書けません(効かせる根がありません)。見た目は置くスタンザの style か、静的な CSS に書きます`);
+    applyFields(def, record);
+    return;
+  }
   const tree = record.view;
   const nodes = (Array.isArray(tree) ? tree.flat(Infinity) : [tree]).filter(c => !(typeof c === "string" && c.trim() === ""));
   const top = nodes.length === 1 ? nodes[0] as { kind?: unknown; tag?: unknown; props?: Record<string, unknown>; children?: unknown[] } : undefined;
@@ -869,6 +881,11 @@ function applyDefinition(def: Def, value: unknown): void {
     if (Object.keys(top!.props ?? {}).length) throw new Error(`${def.id}: フォリオの <${top!.tag}> には属性を書けません(既存の要素を引き継ぐだけで、書き換えない)`);
   }
   def.tree = tree as JSX.Element;
+  applyFields(def, record);
+}
+
+/** view 以外の欄(style、connect、channels、stores)を定義に写す */
+function applyFields(def: Def, record: Partial<FolioDefinition>) {
   if (record.style !== undefined) def.css.push(record.style);
   if (record.connect) def.connects.push(record.connect);
   for (const entry of record.channels ?? []) {
@@ -953,7 +970,7 @@ export function stanza<P = {}>(setup: (tools: StanzaTools, props: PropsHandle<P>
  *     channels: [layout.from(state, st => ({ open: st.open }))],
  *   };
  * });
- * createRoot(document.body, App);
+ * createRoot(App, document.body);
  * ```
  */
 export function folio(setup: (tools: StanzaTools) => FolioDefinition): FolioComponent {

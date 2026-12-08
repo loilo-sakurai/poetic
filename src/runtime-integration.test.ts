@@ -32,7 +32,7 @@ test("フォリオの connect は、置いた子(根の直下と Attach)の conn
     view: html(jsx("body", { children: [jsx(Direct, {}), jsx(Attach, { to: "#app", children: jsx(Attached, {}) })] })),
     connect: () => { order.push("folio"); },
   }));
-  track(createRoot(document.body, App));
+  track(createRoot(App, document.body));
   assert.equal(order.length, 3);
   assert.equal(order.at(-1), "folio");
   assert.deepEqual([...order].sort(), ["attached", "direct", "folio"]);
@@ -52,7 +52,7 @@ test("フォリオの connect で、use(state) が読め、use(ref) が根の直
       },
     };
   });
-  track(createRoot(document.body, App));
+  track(createRoot(App, document.body));
   assert.equal(seen.n, 3);
   assert.equal(seen.tag, "span");
   assert.equal(seen.raw, document.querySelector(".badge"));
@@ -68,7 +68,7 @@ test("フォリオの use(actions) で状態を変えると、根の直下の束
       connect: ({ use }) => { inc = () => use(actions).inc(); },
     };
   });
-  track(createRoot(document.body, App));
+  track(createRoot(App, document.body));
   inc();
   inc();
   assert.equal(text(document.body, "output"), "3");
@@ -81,7 +81,7 @@ test("フォリオの style は @scope で、根(<body>)の data-stanza を起�
     view: html(jsx("body", { children: jsx(Attach, { to: "#app", children: jsx("i", {}) }) })),
     style: css`:scope { margin: 0; }`,
   }));
-  track(createRoot(document.body, App));
+  track(createRoot(App, document.body));
   const id = document.body.getAttribute("data-stanza")!;
   const rules = document.adoptedStyleSheets.slice(before).map(sheetText);
   assert.equal(rules.length, 1);
@@ -533,7 +533,7 @@ const statefulApp = (Child?: ReturnType<typeof Clicker>) => folio(({ useState })
 
 test("フォリオは、自分が置いた <body> 直下の要素の束縛は書く(静的な要素と区別する前提の確認)", async () => {
   staticBody();
-  track(createRoot(document.body, statefulApp()));
+  track(createRoot(statefulApp(), document.body));
   assert.equal(text(document.body, "output.n"), "42");
   assert.equal(document.querySelector("output.n")!.getAttribute("title"), "42");
 });
@@ -544,7 +544,7 @@ const sameFormat = (own: Element | null, attr: string, written: string) =>
 
 test("フォリオは、手書きの静的な要素の data-bind を自分のものとして書かない", async () => {
   const { span } = staticBody();
-  track(createRoot(document.body, statefulApp()));
+  track(createRoot(statefulApp(), document.body));
   sameFormat(document.querySelector("output.n"), "data-bind", span.getAttribute("data-bind")!);
   assert.equal(document.querySelector("output.n")!.getAttribute("title"), "42");
   assert.equal(span.hasAttribute("title"), false);
@@ -554,7 +554,7 @@ test("フォリオは、手書きの静的な要素の data-bind を自分のも
 test("フォリオは、手書きの静的な要素の data-on を自分の操作として動かさない", async () => {
   const { button } = staticBody();
   // click の委譲のリスナーが付くよう、click を持つスタンザを置く
-  track(createRoot(document.body, statefulApp(Clicker())));
+  track(createRoot(statefulApp(Clicker()), document.body));
   sameFormat(document.querySelector("button.own"), "data-on", button.getAttribute("data-on")!);
   click(document.querySelector("button.own")!);   // 委譲のリスナーが生きていて、書式が通ることの確認
   assert.equal(text(document.body, "output.n"), "43");
@@ -567,7 +567,7 @@ test("手書きの静的な要素に Knockout 風の data-bind=\"text:name\" が
   const legacy = Object.assign(document.createElement("div"), { textContent: "knockout" });
   legacy.setAttribute("data-bind", "text:name");
   document.body.append(legacy);
-  track(createRoot(document.body, statefulApp()));
+  track(createRoot(statefulApp(), document.body));
   assert.equal(legacy.textContent, "knockout");
   assert.deepEqual(legacy.getAttributeNames(), ["data-bind"]);
 });
@@ -582,7 +582,7 @@ test("フォリオの use(ref) は、手書きの静的な要素の data-ref を
       connect: ({ use, unsafeElement }) => { get = () => unsafeElement(use(badge)); },
     };
   });
-  track(createRoot(document.body, App));
+  track(createRoot(App, document.body));
   const own = document.querySelector(".own-badge")!;
   assert.equal(get(), own);
   const stat = Object.assign(document.createElement("span"), { textContent: "static" });
@@ -610,29 +610,29 @@ const failingApp = () => folio(({ useState }) => {
 
 test("createRoot が start の中で失敗したら、子の connect の例外がそのまま投げられる", async () => {
   withApp();
-  assert.throws(() => createRoot(document.body, failingApp()), /子の connect が失敗/);
+  assert.throws(() => createRoot(failingApp(), document.body), /子の connect が失敗/);
 });
 
 test("createRoot が失敗したら、置いたノードと body の data-stanza が残らない", async () => {
   withApp();
-  try { createRoot(document.body, failingApp()); } catch { /* 失敗することは前のテストで確かめた */ }
+  try { createRoot(failingApp(), document.body); } catch { /* 失敗することは前のテストで確かめた */ }
   assert.equal(document.body.hasAttribute("data-stanza"), false);
   assert.equal(document.querySelector("#app")!.children.length, 0);
 });
 
 test("createRoot が失敗したら、フォリオが stores で提供したストアが解放され、同じストアを provideStore できる", async () => {
   withApp();
-  try { createRoot(document.body, failingApp()); } catch { /* 失敗することは前のテストで確かめた */ }
+  try { createRoot(failingApp(), document.body); } catch { /* 失敗することは前のテストで確かめた */ }
   const state = live({ n: 9 });
   assert.doesNotThrow(() => track(provideStore(failStore, state, { bump: () => {} })));
 });
 
 test("createRoot が失敗しても、直したフォリオでもう一度 createRoot できる", async () => {
   withApp();
-  try { createRoot(document.body, failingApp()); } catch { /* 失敗することは前のテストで確かめた */ }
+  try { createRoot(failingApp(), document.body); } catch { /* 失敗することは前のテストで確かめた */ }
   const Ok = folio(() => ({ view: html(jsx("body", { children: jsx(Attach, { to: "#app", children: jsx(Clicker(), {}) }) })) }));
   withApp();
-  assert.doesNotThrow(() => track(createRoot(document.body, Ok)));
+  assert.doesNotThrow(() => track(createRoot(Ok, document.body)));
 });
 
 // ---- createRoot のストア検査の対象 ----
@@ -640,7 +640,7 @@ test("createRoot が失敗しても、直したフォリオでもう一度 creat
 test("createRoot は、フォリオから辿ったスタンザが useStore するストアを、フォリオが提供していなければ例外にする", async () => {
   withApp();
   const App = folio(() => ({ view: html(jsx("body", { children: jsx(Attach, { to: "#app", children: jsx(Reader(), {}) }) })) }));
-  assert.throws(() => createRoot(document.body, App), /ストア integration-fail を使っていますが、フォリオ .* が提供していません/);
+  assert.throws(() => createRoot(App, document.body), /ストア integration-fail を使っていますが、フォリオ .* が提供していません/);
 });
 
 test("mount して止めた useStore のスタンザがあっても、そのストアと無関係なフォリオの createRoot は通る", async () => {
@@ -651,7 +651,7 @@ test("mount して止めた useStore のスタンザがあっても、そのス�
   off();
   withApp();
   const Unrelated = folio(() => ({ view: html(jsx("body", { children: jsx(Attach, { to: "#app", children: jsx(Clicker(), {}) }) })) }));
-  assert.doesNotThrow(() => track(createRoot(document.body, Unrelated)));
+  assert.doesNotThrow(() => track(createRoot(Unrelated, document.body)));
 });
 
 // ---- フォリオを止めた後の、mount 済みの useStore のスタンザ ----
@@ -669,7 +669,7 @@ const sharedApp = (start: number) => folio(({ useState }) => {
 
 test("フォリオとスタンザの mount が共存している間は、mount したスタンザがフォリオのストアを読み、操作できる", async () => {
   withApp();
-  track(createRoot(document.body, sharedApp(2)));
+  track(createRoot(sharedApp(2), document.body));
   const place = host();
   track(mount(Shown(), place));
   click(place.querySelector(".bump")!);
@@ -695,7 +695,7 @@ const Watched = (signals: AbortSignal[], onAbort?: () => void) => stanza(({ useS
 test("フォリオを stop すると、mount 済みでそのストアを読むスタンザは止まり、DOM から外れる(その mount の stop() と同じ結果)", async () => {
   withApp();
   const signals: AbortSignal[] = [];
-  const first = track(createRoot(document.body, sharedApp(2)));
+  const first = track(createRoot(sharedApp(2), document.body));
   const place = host();
   const shown = track(mount(Shown(), place));
   const watched = track(mount(Watched(signals), place));
@@ -712,7 +712,7 @@ test("フォリオを stop すると、mount 済みでそのストアを読む�
 
 test("フォリオを stop しても、そのストアを読まない mount はそのまま動き続ける", async () => {
   withApp();
-  const first = track(createRoot(document.body, sharedApp(2)));
+  const first = track(createRoot(sharedApp(2), document.body));
   const place = host();
   track(mount(Shown(), place));
   const plain = track(mount(Plain(), place));
@@ -731,7 +731,7 @@ test("ストアを読むのが入れ子の子スタンザでも、いちばん�
     const [state, actions] = useState({ n: 0 }, { inc: st => ({ n: st.n + 1 }) });
     return { view: html(jsx("article", { class: "outer", children: [jsx("button", { class: "outer-inc", onClick: actions.inc }), jsx("output", { class: "outer-n", children: state.bind.n }), jsx(Middle, {})] })) };
   });
-  const first = track(createRoot(document.body, sharedApp(2)));
+  const first = track(createRoot(sharedApp(2), document.body));
   const place = host();
   const outer = track(mount(Outer, place));
   assert.equal(text(place, ".shown"), "2");
@@ -753,7 +753,7 @@ test("ストアを読むのが、後から足した一覧の行のスタンザ�
     const rows = useEach(state, st => st.items, item => item.id);
     return { view: html(jsx("div", { class: "list", children: [jsx("button", { class: "add", onClick: actions.add }), jsx("ul", { children: rows.map(() => jsx(Row, {})) })] })) };
   });
-  const first = track(createRoot(document.body, sharedApp(2)));
+  const first = track(createRoot(sharedApp(2), document.body));
   const place = host();
   const other = host();
   track(mount(List, place));
@@ -772,7 +772,7 @@ test("ストアを読むのが、present で後から起動したスタンザで
     const [state, actions] = useState({ open: false }, { open: () => ({ open: true }) });
     return { view: html(jsx("div", { class: "gate", children: [jsx("button", { class: "open", onClick: actions.open }), jsx(Inner, { present: state.bind.open })] })) };
   });
-  const first = track(createRoot(document.body, sharedApp(2)));
+  const first = track(createRoot(sharedApp(2), document.body));
   const opened = host();
   const closed = host();
   track(mount(Gate, opened));
@@ -811,7 +811,7 @@ test("provideStore のストアをフォリオの木の中のスタンザが読�
       channels: [sharedChannel.from(st, v => ({ mode: v.mode }))],
     };
   });
-  const root = track(createRoot(document.body, App()));
+  const root = track(createRoot(App(), document.body));
   const plain = track(mount(Plain(), host()));
   assert.equal(text(document.body, "#app .shown"), "5");
   off();
@@ -823,7 +823,7 @@ test("provideStore のストアをフォリオの木の中のスタンザが読�
   assert.doesNotThrow(() => root.stop());
   // ルートが空いたので、提供し直せば、もう一度 createRoot できる
   track(provideStore(sharedStore, live({ n: 8 }), { bump: () => {} }));
-  track(createRoot(document.body, App()));
+  track(createRoot(App(), document.body));
   assert.equal(text(document.body, "#app .shown"), "8");
 });
 
@@ -834,7 +834,7 @@ test("フォリオの木の中でそのフォリオのストアを読むスタ�
     const [state, actions] = useState({ n: 1 }, { bump: st => ({ n: st.n + 1 }) });
     return { view: html(jsx("body", { children: jsx(Attach, { to: "#app", children: jsx(Watched(signals), {}) }) })), stores: [sharedStore.from(state, actions)] };
   });
-  const root = track(createRoot(document.body, App));
+  const root = track(createRoot(App, document.body));
   const messages = reported(() => { root.stop(); root.stop(); });
   assert.deepEqual(messages, []);
   assert.equal(signals[0]!.aborted, true);
@@ -844,7 +844,7 @@ test("フォリオの木の中でそのフォリオのストアを読むスタ�
 
 test("提供が終わって止まった mount の stop() を、後からもう一度呼んでも壊れない。先に stop した mount があっても、提供の終了は壊れない", async () => {
   withApp();
-  const first = track(createRoot(document.body, sharedApp(2)));
+  const first = track(createRoot(sharedApp(2), document.body));
   const place = host();
   const early = mount(Shown(), place);
   const late = mount(Shown(), place);
@@ -863,7 +863,7 @@ test("提供が終わって止まった mount の stop() を、後からもう�
 test("止まる単位の後片付け(abort のリスナー)が投げても、ほかの単位は止まって外れる", async () => {
   withApp();
   const signals: AbortSignal[] = [];
-  const first = track(createRoot(document.body, sharedApp(2)));
+  const first = track(createRoot(sharedApp(2), document.body));
   const place = host();
   // abort のリスナーの例外は、EventTarget が 1 つずつ受けて、捕まえられない例外として知らせる。テストの間だけ自前で受ける
   const saved = process.listeners("uncaughtException");
@@ -886,18 +886,18 @@ test("止まる単位の後片付け(abort のリスナー)が投げても、ほ
   }
   assert.deepEqual(uncaught.map(e => (e as Error).message), ["後片付けが失敗"]);
   // 提供し直して、新しく置ける
-  track(createRoot(document.body, sharedApp(7)));
+  track(createRoot(sharedApp(7), document.body));
   track(mount(Shown(), place));
   assert.equal(text(place, ".shown"), "7");
 });
 
 test("stop の後で、別のフォリオが同じストアを提供し直すと、新しく mount したスタンザが新しい値を読み、操作できる(前の mount は外れたまま)", async () => {
   withApp();
-  const first = track(createRoot(document.body, sharedApp(2)));
+  const first = track(createRoot(sharedApp(2), document.body));
   const place = host();
   const old = track(mount(Shown(), place));
   first.stop();
-  track(createRoot(document.body, sharedApp(10)));
+  track(createRoot(sharedApp(10), document.body));
   assert.equal(old.element.isConnected, false);
   assert.equal(place.children.length, 0);
   track(mount(Shown(), place));
@@ -909,7 +909,7 @@ test("stop の後で、別のフォリオが同じストアを提供し直すと
 
 test("フォリオの stop の後で、provideStore が同じストアを提供し直し、新しく mount できる。その提供を終えると、また外れる", async () => {
   withApp();
-  track(createRoot(document.body, sharedApp(2))).stop();
+  track(createRoot(sharedApp(2), document.body)).stop();
   const state = live({ n: 30 });
   const off = track(provideStore(sharedStore, state, { bump: () => state.set({ n: state.get().n + 1 }) }));
   const place = host();
@@ -932,7 +932,7 @@ test("mount したスタンザの操作の中からフォリオを stop して�
       connect: ({ signal }) => { document.addEventListener("click", event => { if ((event.target as Element).matches(".close")) stopRoot(); }, { signal }); },
     };
   });
-  const root = track(createRoot(document.body, sharedApp(2)));
+  const root = track(createRoot(sharedApp(2), document.body));
   stopRoot = () => root.stop();
   const place = host();
   track(mount(Closer, place));
@@ -965,7 +965,7 @@ test("createRoot の起動中に、木の中のスタンザが読むストアの
     };
   });
   let root: { stop(): void } | undefined;
-  const messages = reported(() => { root = track(createRoot(document.body, App)); });
+  const messages = reported(() => { root = track(createRoot(App, document.body)); });
   assert.deepEqual(messages, []);
   assert.equal(document.body.hasAttribute("data-stanza"), false);
   assert.equal(document.querySelector("#app")!.children.length, 0);
@@ -975,7 +975,7 @@ test("createRoot の起動中に、木の中のスタンザが読むストアの
   assert.doesNotThrow(() => root!.stop());
   // ルートが空いているので、もう一度 createRoot できる
   const Next = folio(() => ({ view: html(jsx("body", { children: jsx(Attach, { to: "#app", children: jsx(Plain(), {}) }) })) }));
-  track(createRoot(document.body, Next));
+  track(createRoot(Next, document.body));
   assert.equal(document.querySelectorAll("#app .plain").length, 1);
 });
 
@@ -1016,7 +1016,7 @@ for (const how of ["スタンザに present", "要素に present"] as const) {
         channels: [sharedChannel.from(st, v => ({ mode: v.mode }))],
       };
     });
-    const root = track(createRoot(document.body, App));
+    const root = track(createRoot(App, document.body));
     assertDev();
     assert.equal(document.documentElement.getAttribute("data-shared-mode"), "grid");
     const messages = reported(() => click(document.querySelector("#app .open")!));
@@ -1039,7 +1039,7 @@ test("ストアを読むのが、present の付いた要素の中で後から起
     const [state, actions] = useState({ open: false }, { open: () => ({ open: true }) });
     return { view: html(jsx("div", { class: "gate", children: [jsx("button", { class: "open", onClick: actions.open }), jsx("section", { present: state.bind.open, children: jsx(Inner, {}) })] })) };
   });
-  const first = track(createRoot(document.body, sharedApp(2)));
+  const first = track(createRoot(sharedApp(2), document.body));
   const opened = host();
   const closed = host();
   track(mount(Gate, opened));
@@ -1059,7 +1059,7 @@ test("ストアを読むのが、present で置いたスタンザの差し込み
     const [state, actions] = useState({ open: false }, { open: () => ({ open: true }) });
     return { view: html(jsx("div", { class: "gate", children: [jsx("button", { class: "open", onClick: actions.open }), jsx(Frame, { present: state.bind.open, children: jsx(Inner, {}) })] })) };
   });
-  const first = track(createRoot(document.body, sharedApp(2)));
+  const first = track(createRoot(sharedApp(2), document.body));
   const opened = host();
   const closed = host();
   track(mount(Gate, opened));
@@ -1106,7 +1106,7 @@ test("提供が終わった時点で読むインスタンスのない mount は�
     const rows = useEach(state, st => st.items, item => item.id);
     return { view: html(jsx("div", { class: "list", children: [jsx("button", { class: "add", onClick: actions.add }), jsx("ul", { children: rows.map(() => jsx(Row, {})) })] })) };
   });
-  const first = track(createRoot(document.body, sharedApp(2)));
+  const first = track(createRoot(sharedApp(2), document.body));
   const place = host();
   const mounted = track(mount(List, place));
   first.stop();

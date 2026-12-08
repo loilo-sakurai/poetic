@@ -54,7 +54,7 @@
  *
  * ## 小道具
  * - host(): <body> に置く要素(置き場所)を作って返す。mount(S, host()) のように使う。
- * - track(h): 止める手段を登録して h をそのまま返す。`const m = track(mount(S, host()))`、`track(createRoot(document.body, App))`、
+ * - track(h): 止める手段を登録して h をそのまま返す。`const m = track(mount(S, host()))`、`track(createRoot(App, document.body))`、
  *   `track(provideStore(…))`。
  * - fire(el, type, init?) / click(el): イベントを発火する(bubbles、cancelable)。click は el.click() ではなく MouseEvent を送る。
  * - flush(): マイクロタスクとタイマー 0 を消化する(await flush())。MutationObserver の通知や useTask の完了を待つ。

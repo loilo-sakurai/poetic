@@ -17,7 +17,7 @@
 1. **フォリオは必須。**スタンザは必ずフォリオに属する。単独の `mount` と `provideStore` はなくす。
 2. **フォリオは文書に 1 つのまま。**独立したフォリオを 1 つのページに複数置く案(Q1 の (b))は取り下げた。入口の一本化に複数は要らない。使い道(下の「複数フォリオを入れるとき」)が出てから入れる。
 3. **チャネルは今と同じく `<html>` に書く。**セレクタも `:root` のまま。
-4. **`<Attach to>` をなくし、`handle.mount` に吸収する。**フォリオの `view` は根の直下(根の末尾に足す)だけ。離れた場所には `handle.mount` で置く(log.md「フォリオの view / style は残し、Attach をなくす」)。
+4. **(保留)`<Attach to>` をなくし、`handle.mount` に吸収する。**扱いは保留にした(`mounts` 欄の案と比べている)。手順 3 では `<Attach>` を外さない。フォリオの `view` は根の直下(根の末尾に足す)だけ。離れた場所には `handle.mount` で置く(log.md「フォリオの view / style は残し、Attach をなくす」)。
 5. **`handle.mount` で置けるのは、フォリオが管理していない DOM だけ。**静的な HTML か、島の中。フォリオが置いたノードの中(島を除く)に置こうとしたら例外にする。島の中への `mount`(リッチテキストのメンションなど)は今と同じく使える。
 
 ## 形
@@ -59,8 +59,8 @@ app.mount(NoteList, document.querySelector("#notes")!);
 ## 進め方(案)
 
 1. ~~`store.from(LiveValue)` を足す。~~(済)
-2. `createRoot(フォリオ, 根?)` と `handle.mount` を足し、置き場所の検査を入れる。
-3. 単独の `mount`、`provideStore`、`<Attach>` を外し、テストと examples(keyed-list ほか)を移す。
+2. ~~`createRoot(フォリオ, 根?)` と `handle.mount` を足し、置き場所の検査を入れる。~~(済。log.md「createRoot(フォリオ, 根?) と handle.mount を足した」)
+3. 単独の `mount`、`provideStore` を外し(`<Attach>` は保留)、テストと examples(keyed-list ほか)を移す。
 4. RULES.md、README を書き直す。
 
 費用:M。

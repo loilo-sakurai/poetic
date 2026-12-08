@@ -137,23 +137,34 @@ function install(rendered: Rendered) {
 }
 
 export interface RootHandle {
-  /** 引き継いだ根の要素(<html> / <body>) */
-  readonly element: Element;
-  /** 止めて、<Attach> に置いたスタンザと、<html> に書いたチャネルの値を外す(根の要素と静的な DOM はそのまま) */
+  /** 引き継いだ根の要素(<html> / <body>)。view のないフォリオは null */
+  readonly element: Element | null;
+  /**
+   * スタンザを 1 つ、要素の中に置く。置いたスタンザはこのフォリオに属し、フォリオのストアとチャネルを読む。
+   * 置けるのは、どのスタンザも描いていない要素(静的な HTML、既存のコードの要素、フォリオの根)か、島(Island)の中だけ。
+   * フォリオの stop で一緒に止まる
+   */
+  mount<N>(stanza: StanzaComponent<any, N>, element: Element, ...options: MountArgs<N>): Mounted;
+  /** 止めて、置いたスタンザ(根の直下、<Attach>、mount)と、<html> に書いたチャネルの値を外す(根の要素と静的な DOM はそのまま) */
   stop(): void;
 }
 
 /**
- * ルート(文書に 1 つのシングルトン)を作る。el は既存の <html> か <body> で、App の根と同じタグにする。
- * 根の要素は作らずに引き継ぎ、view の根の直下の子を根の末尾に、<Attach to> の子をその要素に足す。それ以外の DOM は管理しない。
- * App のチャネルは <html> に書く。
+ * ルート(文書に 1 つのシングルトン)を作る。
+ * - view のあるフォリオ:el は既存の <html> か <body> で、App の根と同じタグにする。根の要素は作らずに引き継ぎ、
+ *   view の根の直下の子を根の末尾に、<Attach to> の子をその要素に足す。それ以外の DOM は管理しない。
+ * - view のないフォリオ(置き場所だけ):el は渡さない。戻り値の mount で、要素ごとにスタンザを置く。
+ * どちらも、App のチャネルは <html> に書く。
  */
-export function createRoot(el: Element, App: FolioComponent): RootHandle {
+export function createRoot(App: FolioComponent, el?: Element): RootHandle {
   const def = defOf(App);
   if (def.kind !== "folio") throw new Error(`${def.id}: createRoot には folio(…) で定義したフォリオを渡します`);
-  if (rootElement) throw new Error("ルートは文書に 1 つです。createRoot は 1 回だけ呼べます。ほかの場所には mount で置きます");
+  if (rootElement) throw new Error("ルートは文書に 1 つです。createRoot は 1 回だけ呼べます。ほかの場所には、戻り値の mount で置きます");
   const tag = rootTag(def);
-  if (el.localName !== tag) throw new Error(`${def.id}: 根は <${tag}> なので、createRoot には document.${tag === "html" ? "documentElement" : "body"} を渡します(渡されたのは <${el.localName}>)`);
+  if (tag === undefined && el) throw new Error(`${def.id}: view のないフォリオには根を渡しません(createRoot(App))。スタンザは戻り値の mount で置きます`);
+  if (tag !== undefined && el?.localName !== tag) throw new Error(`${def.id}: 根は <${tag}> なので、createRoot には document.${tag === "html" ? "documentElement" : "body"} を渡します(${el ? `渡されたのは <${el.localName}>` : "渡されていません"})`);
+  // view のないフォリオの根は、文書の外の要素(インスタンスの置き場所。中身は持たない)
+  const root = el ?? document.createElement("poetic-folio");
   ensureWatch();
   const rendered = renderFolio(App, defs);
   // 子孫が useStore するストアを、フォリオ(か、先に provideStore したもの)が提供しているか
@@ -165,17 +176,18 @@ export function createRoot(el: Element, App: FolioComponent): RootHandle {
   }
   const targets = rendered.mounts.map(({ target }) => {
     // 空なら根そのもの(根の直下の子)。to は根の中の要素か、根そのもの(<Attach to="body">)
-    const found = target === "" || el.matches(target) ? [el] : [...el.querySelectorAll(target)];
+    const found = target === "" || root.matches(target) ? [root] : [...root.querySelectorAll(target)];
     if (found.length !== 1) throw new Error(`${def.id}: Attach の to「${target}」に当たる要素が <${tag}> の中に ${found.length} 個あります(1 つにします)`);
     return found[0]!;
   });
-  rootElement = el;
+  rootElement = root;
   const placed: Node[] = [];
   rootPlaced = placed;
   const own = new AbortController();
+  const signal = AbortSignal.any([app.signal, own.signal]);
   const remove = () => runtimeWrite(() => {
     for (const node of placed) (node as ChildNode).remove();
-    el.removeAttribute("data-stanza");
+    root.removeAttribute("data-stanza");
     clearSlots(document.documentElement);
     rootElement = null;
     rootPlaced = [];
@@ -192,14 +204,21 @@ export function createRoot(el: Element, App: FolioComponent): RootHandle {
         placed.push(...fragment.childNodes);
         targets[i]!.append(fragment);
       });
-      el.setAttribute("data-stanza", def.id);
+      root.setAttribute("data-stanza", def.id);
     });
-    start(def, el, AbortSignal.any([app.signal, own.signal]), undefined, { stop: () => own.abort() });
+    start(def, root, signal, undefined, { stop: () => own.abort() });
   } catch (error) {
     own.abort();   // 置いたものを外し(remove)、起動した分のインスタンスと、提供したストアを片付ける
     throw error;
   }
-  return { element: el, stop: () => own.abort() };
+  return {
+    element: el ?? null,
+    mount: (stanza, element, ...options) => {
+      if (signal.aborted) throw new Error(`${def.id}: 止めたフォリオには mount できません。createRoot し直します`);
+      return place(stanza, element, options[0] ?? {}, signal);
+    },
+    stop: () => own.abort(),
+  };
 }
 
 /**
@@ -249,8 +268,14 @@ const mountTemplates = new Map<Def, DocumentFragment>();
  * テンプレートは定義ごとに 1 回だけ作り、置くたびに複製する。props の変わる値(LiveValue)が変わったら描き直す。
  */
 export function mount<N>(stanza: StanzaComponent<any, N>, element: Element, ...[options = {}]: MountArgs<N>): Mounted {
+  return place(stanza, element, options);
+}
+
+/** mount と、フォリオの handle.mount の中身。folio を渡すと、そのフォリオが止まったら一緒に止まる */
+function place<N>(stanza: StanzaComponent<any, N>, element: Element, options: MountOptions<N>, folio?: AbortSignal): Mounted {
   const def = defOf(stanza, false);
   if (def.kind !== "stanza") throw new Error("mount できるのはスタンザです(フォリオは createRoot に渡します)");
+  checkPlacement(def, element);
   ensureWatch();
   collectDefs(def, defs);
   let template = mountTemplates.get(def);
@@ -263,7 +288,7 @@ export function mount<N>(stanza: StanzaComponent<any, N>, element: Element, ...[
   }
   const root = (template.firstElementChild!.cloneNode(true)) as Element;
   const own = new AbortController();
-  const signal = AbortSignal.any([app.signal, own.signal, ...(options.signal ? [options.signal] : [])]);
+  const signal = AbortSignal.any([app.signal, own.signal, ...(folio ? [folio] : []), ...(options.signal ? [options.signal] : [])]);
   const props = (options.props ?? {}) as Record<string, unknown>;
   if (!def.needs && Object.keys(props).length) throw new Error(`${def.id} は定義関数の引数で props を受け取っていないので、props は渡せません`);
   // もう中断されている signal なら、置かない(abort のリスナーは呼ばれないので、置くと残る)
@@ -290,6 +315,19 @@ export function mount<N>(stanza: StanzaComponent<any, N>, element: Element, ...[
   try { inst = start(def, root, signal, deps, { stop: () => own.abort() }); }
   catch (error) { own.abort(); runtimeWrite(() => root.remove()); throw error; }
   return { element: root, stop: () => own.abort() };
+}
+
+/**
+ * mount の置き先は、どのスタンザも描いていない要素(静的な HTML、既存のコードの要素、フォリオの根)か、島(Island)の中だけ。
+ * スタンザが描いた要素の中に置くと、描き直しで消されたり、持ち主の判定が二重になったりする
+ */
+function checkPlacement(def: Def, element: Element) {
+  if (element === rootElement) return;
+  const owner = ownerElement(element);
+  if (!owner) return;
+  const island = element.closest("[data-island]");
+  if (island && owner.contains(island)) return;   // 持ち主のスタンザの島の中(中身はスタンザの外)
+  throw new Error(`${def.id}: mount の置き先 <${element.localName}> は、スタンザ ${owner.getAttribute("data-stanza")} が描いた要素の中です。置けるのは、静的な HTML か既存のコードの要素、フォリオの根、島(Island)の中だけです`);
 }
 
 interface StateCell<S> extends StateView<S> {

@@ -38,7 +38,7 @@ const withApp = () => document.body.replaceChildren(Object.assign(document.creat
 
 test("フォリオが useStore されるストアを提供していないと、createRoot が例外になる", () => {
   withApp();
-  assert.throws(() => createRoot(document.body, noStore()), /ストア counter を使っています.*提供していません/);
+  assert.throws(() => createRoot(noStore(), document.body), /ストア counter を使っています.*提供していません/);
 });
 
 test("createRoot が提供不足で落ちても、提供するフォリオなら続けて createRoot できる", () => {
@@ -47,7 +47,7 @@ test("createRoot が提供不足で落ちても、提供するフォリオなら
     const [state, actions] = useState(initial(), { bump: st => ({ ...st, n: st.n + 1 }), add: (st, id: string) => ({ ...st, items: [...st.items, { id: id + "+", text: id + "+" }] }) });
     return { view: html(jsx("body", { children: jsx(Attach, { to: "#app", children: jsx(Show, {}) }) })), stores: [counterStore.from(state, actions)] };
   });
-  const root = track(createRoot(document.body, App));
+  const root = track(createRoot(App, document.body));
   assert.equal(document.querySelector("#app output")?.textContent, "5");
   root.stop();
 });
@@ -83,12 +83,12 @@ test("フォリオの stores に同じストアを 2 回書くと例外になる
     const [state, actions] = useState(initial(), { bump: st => st, add: (st, _id: string) => st });
     return { view: html(jsx("body", {})), stores: [counterStore.from(state, actions), counterStore.from(state, actions)] };
   });
-  assert.throws(() => createRoot(document.body, Dup), /2 回書いています/);
+  assert.throws(() => createRoot(Dup, document.body), /2 回書いています/);
 });
 
 test("stores に store.from(…) 以外を並べると例外になる", () => {
   const Bad = folio(() => ({ view: html(jsx("body", {})), stores: [{} as never] }));
-  assert.throws(() => createRoot(document.body, Bad), /store\.from|from\(state, actions\)/);
+  assert.throws(() => createRoot(Bad, document.body), /store\.from|from\(state, actions\)/);
 });
 
 // ---- フォリオの stores に外の値(LiveValue)を渡す ----
@@ -103,7 +103,7 @@ const liveApp = (state: ReturnType<typeof live<CounterState>>, actions: { bump()
 test("store.from(LiveValue):useStore するスタンザが外の値を束縛し、アクションの関数で外の状態が変わる", () => {
   withApp();
   const state = live(initial());
-  track(createRoot(document.body, liveApp(state, { bump: () => state.set({ ...state.get(), n: state.get().n + 1 }), add: () => {} })));
+  track(createRoot(liveApp(state, { bump: () => state.set({ ...state.get(), n: state.get().n + 1 }), add: () => {} }), document.body));
   const app = document.querySelector("#app")!;
   assert.equal(app.querySelector("output")?.textContent, "5");
   click(app.querySelector("button")!);
@@ -114,7 +114,7 @@ test("store.from(LiveValue):useStore するスタンザが外の値を束縛し�
 test("store.from(LiveValue):外の状態を変えて通知すると、束縛・派生・一覧が描き直される。mount したスタンザも読める", () => {
   withApp();
   const state = live(initial());
-  track(createRoot(document.body, liveApp(state, { bump() {}, add() {} })));
+  track(createRoot(liveApp(state, { bump() {}, add() {} }), document.body));
   const place = host();
   track(mount(Show, place));
   state.set({ n: 9, items: [{ id: "a", text: "A" }] });
@@ -134,7 +134,7 @@ test("store.from(LiveValue):フォリオを stop すると提供が終わり、�
     view: html(jsx("body", { children: jsx(Attach, { to: "#app", children: jsx(Show, {}) }) })),
     stores: [counterStore.from(counted, { bump() {}, add() {} })],
   }));
-  const root = createRoot(document.body, App);
+  const root = createRoot(App, document.body);
   assert.equal(offs, 0);
   root.stop();
   assert.ok(offs >= 1);
@@ -151,7 +151,7 @@ test("store.from(LiveValue):get はメソッドとして呼ぶ(this を使う既
     get() { return this.value; },
     subscribe(l: (v: CounterState) => void) { this.listeners.add(l); return () => this.listeners.delete(l); },
   };
-  track(createRoot(document.body, liveApp(model as never, { bump() {}, add() {} })));
+  track(createRoot(liveApp(model as never, { bump() {}, add() {} }), document.body));
   assert.equal(document.querySelector("#app output")?.textContent, "5");
 });
 
@@ -329,7 +329,7 @@ test("フォリオの stores:アクションで状態が変わり、useStore し
     return { view: html(jsx("p", { children: c.bind.n })) };
   });
   const App = Provider(() => [jsx(Attach, { to: "#app", children: [jsx(Show, {}), jsx(Other, {})] })]);
-  track(createRoot(document.body, App));
+  track(createRoot(App, document.body));
   const root = document.querySelector("#app")!;
   assert.equal(root.querySelector("output")?.textContent, "5");
   assert.equal(root.querySelector("p")?.textContent, "5");
@@ -347,7 +347,7 @@ test("フォリオの stores:ストアのアクションに行の値を渡して
     return { view: html(jsx("ul", { children: rows.map(row => jsx("li", { onClick: c.actions.add.with(row.bind.id), children: row.bind.text })) })) };
   });
   const App = Provider(() => [jsx(Attach, { to: "#app", children: [jsx(Show, {}), jsx(Rows, {})] })], { n: 0, items: [{ id: "a", text: "a" }] });
-  track(createRoot(document.body, App));
+  track(createRoot(App, document.body));
   const root = document.querySelector("#app")!;
   assert.deepEqual(texts(root, "li"), ["a", "a"]);
   click(root.querySelectorAll("li")[1]!);
@@ -362,7 +362,7 @@ test("フォリオの stores:props で子に渡したストアのアクション
     return { view: html(jsx("div", { children: [jsx(Show, {}), jsx(Btn, { go: c.actions.bump })] })) };
   });
   const App = Provider(() => [jsx(Attach, { to: "#app", children: jsx(Middle, {}) })]);
-  track(createRoot(document.body, App));
+  track(createRoot(App, document.body));
   click(document.querySelector("#app [data-go]")!);
   assert.equal(document.querySelector("#app output")?.textContent, "6");
 });
@@ -378,7 +378,7 @@ test("フォリオの stores:ストアの値を束縛で props に渡し、子�
     return { view: html(jsx("div", { children: [jsx(Show, {}), jsx(Rows, { items: c.bind.items, title: "fixed" })] })) };
   });
   const App = Provider(() => [jsx(Attach, { to: "#app", children: jsx(Middle, {}) })], { n: 0, items: [{ id: "a", text: "A" }] });
-  track(createRoot(document.body, App));
+  track(createRoot(App, document.body));
   const ul = document.querySelector("#app ul[data-title]")!;
   assert.equal(ul.getAttribute("data-title"), "fixed");
   assert.deepEqual(texts(ul, "li"), ["A"]);
@@ -386,20 +386,20 @@ test("フォリオの stores:ストアの値を束縛で props に渡し、子�
 
 test("フォリオの stores:提供中は provideStore で同じストアを提供できない", () => {
   withApp();
-  track(createRoot(document.body, Provider(() => [jsx(Attach, { to: "#app", children: jsx(Show, {}) })])));
+  track(createRoot(Provider(() => [jsx(Attach, { to: "#app", children: jsx(Show, {}) })]), document.body));
   assert.throws(() => provideStore(counterStore, live(initial()), { bump() {}, add() {} }), /ストア counter はもう提供されています.*フォリオ/);
 });
 
 test("フォリオを stop すると提供が外れ、mount は例外になる", () => {
   withApp();
-  const root = track(createRoot(document.body, Provider(() => [jsx(Attach, { to: "#app", children: jsx(Show, {}) })])));
+  const root = track(createRoot(Provider(() => [jsx(Attach, { to: "#app", children: jsx(Show, {}) })]), document.body));
   root.stop();
   assert.throws(() => mount(Show, host()), /counter が提供されていません/);
 });
 
 test("フォリオを stop した後に、同じストアを provideStore で提供し直せる", () => {
   withApp();
-  const root = track(createRoot(document.body, Provider(() => [jsx(Attach, { to: "#app", children: jsx(Show, {}) })])));
+  const root = track(createRoot(Provider(() => [jsx(Attach, { to: "#app", children: jsx(Show, {}) })]), document.body));
   root.stop();
   const state = live({ n: 77, items: [] });
   track(provideStore(counterStore, state, { bump() {}, add() {} }));
@@ -410,12 +410,12 @@ test("フォリオを stop した後に、同じストアを provideStore で提
 
 test("フォリオを stop した後に、新しいフォリオが同じストアを提供し直せ、状態は新しい初期値になる", () => {
   withApp();
-  const first = track(createRoot(document.body, Provider(() => [jsx(Attach, { to: "#app", children: jsx(Show, {}) })], { n: 1, items: [] })));
+  const first = track(createRoot(Provider(() => [jsx(Attach, { to: "#app", children: jsx(Show, {}) })], { n: 1, items: [] }), document.body));
   click(document.querySelector("#app button")!);
   assert.equal(document.querySelector("#app output")?.textContent, "2");
   first.stop();
   withApp();
-  track(createRoot(document.body, Provider(() => [jsx(Attach, { to: "#app", children: jsx(Show, {}) })], { n: 100, items: [] })));
+  track(createRoot(Provider(() => [jsx(Attach, { to: "#app", children: jsx(Show, {}) })], { n: 100, items: [] }), document.body));
   assert.equal(document.querySelector("#app output")?.textContent, "100");
 });
 
@@ -465,7 +465,7 @@ test("止めた useStore スタンザは、ストアの通知があっても描�
 test("ストアが変わっても、useStore していない親(フォリオ)の要素は書き換えられない", async () => {
   withApp();
   const App = Provider(() => [jsx("footer", { children: "static" }), jsx(Attach, { to: "#app", children: jsx(Show, {}) })]);
-  track(createRoot(document.body, App));
+  track(createRoot(App, document.body));
   const footer = document.querySelector("footer")!;
   const text = footer.firstChild;
   let mutations = 0;
@@ -518,7 +518,7 @@ test("provideStore:別々に mount した複数のスタンザが、同じ状態
 
 test("フォリオがストアを提供している間に、mount で置いたスタンザも useStore できる", () => {
   withApp();
-  track(createRoot(document.body, Provider(() => [jsx(Attach, { to: "#app", children: jsx(Show, {}) })])));
+  track(createRoot(Provider(() => [jsx(Attach, { to: "#app", children: jsx(Show, {}) })]), document.body));
   const place = host();
   track(mount(Show, place));
   click(place.querySelector("button")!);
@@ -556,7 +556,7 @@ test("useStore の束縛は、属性・present・not・with の引数でも、�
 test("createRoot の検査は、フォリオが提供しなくても先に provideStore で提供されているストアなら通る(実装の現状を固定)", () => {
   withApp();
   track(provideStore(counterStore, live(initial()), { bump() {}, add() {} }));
-  const root = track(createRoot(document.body, noStore()));
+  const root = track(createRoot(noStore(), document.body));
   assert.equal(document.querySelector("#app output")?.textContent, "5");
   root.stop();
 });
@@ -568,6 +568,6 @@ test("フォリオ自身が useStore しても、自分の stores を読める",
     const c = useStore(counterStore);
     return { view: html(jsx("body", { children: jsx("output", { "data-self": "", children: c.bind.n }) })), stores: [counterStore.from(state, actions)] };
   });
-  track(createRoot(document.body, App));
+  track(createRoot(App, document.body));
   assert.equal(document.querySelector("[data-self]")?.textContent, "5");
 });

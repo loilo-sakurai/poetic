@@ -111,6 +111,8 @@ export function renderFolio(root: FolioComponent, ids?: Map<string, Def>): Rende
   const ctx = newContext();
   visitDef(def, ctx);
   writeRootValues(def, ctx);
+  // view のないフォリオ(置き場所だけ):根も中身もない。チャネルの初期値だけ
+  if (def.tree === undefined) return finish(ctx, []);
   const children = (rootElement(def)!.children as Child[]).flat(Infinity as 1) as Child[];
   const isAttach = (n: Child): n is AttachNode => typeof n === "object" && n !== null && (n as AttachNode).kind === "attach";
   // 根の直下の、Attach でない子は、根そのものの末尾に足す(target は空)
@@ -120,9 +122,9 @@ export function renderFolio(root: FolioComponent, ids?: Map<string, Def>): Rende
   return finish(ctx, mounts);
 }
 
-/** フォリオの根のタグ(html / body) */
-export function rootTag(def: Def): string {
-  return rootElement(def)!.tag;
+/** フォリオの根のタグ(html / body)。view のないフォリオは undefined */
+export function rootTag(def: Def): string | undefined {
+  return def.tree === undefined ? undefined : rootElement(def)!.tag;
 }
 
 /**
@@ -475,7 +477,7 @@ function needsAttr(node: PlaceNode, owner: Def, def: Def, row: Row | undefined):
 
 function renderElement(node: ElementNode, owner: Def, ctx: Context, options: { stanza?: string; row?: Row; key?: string; extra?: Map<string, string> }): OutNode {
   if (node.island) return renderIsland(node, owner, options);
-  if ((ROOT_TAGS as readonly string[]).includes(node.tag)) throw new Error(`${owner.id}: <${node.tag}> はフォリオの根にだけ書けます(既存の要素を引き継ぐ。createRoot(document.${node.tag === "html" ? "documentElement" : "body"}, App))`);
+  if ((ROOT_TAGS as readonly string[]).includes(node.tag)) throw new Error(`${owner.id}: <${node.tag}> はフォリオの根にだけ書けます(既存の要素を引き継ぐ。createRoot(App, document.${node.tag === "html" ? "documentElement" : "body"}))`);
   const row = options.row;
   const binds: string[] = [];
   checkRawText(node, owner);

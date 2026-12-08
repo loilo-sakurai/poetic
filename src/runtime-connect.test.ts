@@ -1325,7 +1325,7 @@ test("見張り(createRoot):<Attach> に置いたスタンザの書き込みは�
   untouched.textContent = "静的";
   const Rogue = rogue(el => el.setAttribute("data-rogue", "1"));
   const App = folio(() => ({ view: html(jsx("body", { children: [jsx(Attach, { to: "#slot", children: jsx(Rogue, {}) })] })) }));
-  track(createRoot(document.body, App));
+  track(createRoot(App, document.body));
   assertDev();
   await flush();
   const rogueId = document.querySelector("#slot [data-stanza]")!.getAttribute("data-stanza")!;
@@ -1346,7 +1346,7 @@ test("見張り(createRoot):<html> の属性への書き込みは、チャネル
       channels: [watchChannel.from(state, st => ({ mode: st.mode }))],
     };
   });
-  track(createRoot(document.body, App));
+  track(createRoot(App, document.body));
   assertDev();
   await flush();
   assert.deepEqual(devStats().violations, {});

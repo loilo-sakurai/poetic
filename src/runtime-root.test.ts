@@ -19,7 +19,7 @@ const folioOf = (...children: unknown[]) => folio(() => ({ view: html(body(...ch
 test("根の直下の子は、<body> の末尾に足される", () => {
   const first = document.createElement("header");
   document.body.append(first);
-  track(createRoot(document.body, folioOf(jsx(label("A"), {}), jsx("section", { id: "s" }))));
+  track(createRoot(folioOf(jsx(label("A"), {}), jsx("section", { id: "s" })), document.body));
   const kids = [...document.body.children];
   assert.equal(kids[0], first);
   assert.deepEqual(kids.slice(1).map(k => k.localName), ["p", "section"]);
@@ -29,7 +29,7 @@ test("根の直下の子は、<body> の末尾に足される", () => {
 test("<Attach to> は、当たった要素の中にスタンザを置く。置いたスタンザの外には置かない", () => {
   const a = withDiv("a");
   const b = withDiv("b");
-  track(createRoot(document.body, folioOf(attach("#a", jsx(label("A"), {})), attach("#b", jsx(label("B"), {})))));
+  track(createRoot(folioOf(attach("#a", jsx(label("A"), {})), attach("#b", jsx(label("B"), {}))), document.body));
   assert.equal(a.textContent, "A");
   assert.equal(b.textContent, "B");
   assert.equal(document.querySelectorAll("p.label").length, 2);
@@ -37,12 +37,12 @@ test("<Attach to> は、当たった要素の中にスタンザを置く。置�
 
 test("Attach の中に複数の子を書くと、その順に並ぶ", () => {
   const a = withDiv("a");
-  track(createRoot(document.body, folioOf(attach("#a", jsx(label("1"), {}), jsx(label("2"), {})))));
+  track(createRoot(folioOf(attach("#a", jsx(label("1"), {}), jsx(label("2"), {}))), document.body));
   assert.deepEqual([...a.children].map(c => c.textContent), ["1", "2"]);
 });
 
 test("createRoot は根の要素を新しく作らず、渡した <body> のまま引き継ぐ", () => {
-  const root = track(createRoot(document.body, folioOf()));
+  const root = track(createRoot(folioOf(), document.body));
   assert.equal(root.element, document.body);
   assert.equal(document.querySelectorAll("body").length, 1);
 });
@@ -50,45 +50,45 @@ test("createRoot は根の要素を新しく作らず、渡した <body> のま�
 test("<html> を根にするフォリオは document.documentElement で起動でき、Attach で <body> の中に置ける", () => {
   const a = withDiv("a");
   const App = folio(() => ({ view: html(jsx("html", { children: attach("#a", jsx(label("H"), {})) })) }));
-  const root = track(createRoot(document.documentElement, App));
+  const root = track(createRoot(App, document.documentElement));
   assert.equal(root.element, document.documentElement);
   assert.equal(a.textContent, "H");
 });
 
 test("Attach の to が根そのものを指す(body)と、根の末尾に足される", () => {
-  track(createRoot(document.body, folioOf(attach("body", jsx(label("R"), {})))));
+  track(createRoot(folioOf(attach("body", jsx(label("R"), {}))), document.body));
   assert.equal(document.body.lastElementChild?.textContent, "R");
 });
 
 test("Attach の to に当たる要素がないと、例外になる", () => {
-  assert.throws(() => createRoot(document.body, folioOf(attach("#nothing", jsx(label("x"), {})))), /「#nothing」に当たる要素が <body> の中に 0 個/);
+  assert.throws(() => createRoot(folioOf(attach("#nothing", jsx(label("x"), {}))), document.body), /「#nothing」に当たる要素が <body> の中に 0 個/);
 });
 
 test("Attach の to に複数の要素が当たると、例外になる", () => {
   withDiv("x").className = "dup";
   withDiv("y").className = "dup";
-  assert.throws(() => createRoot(document.body, folioOf(attach(".dup", jsx(label("x"), {})))), /「\.dup」に当たる要素が <body> の中に 2 個/);
+  assert.throws(() => createRoot(folioOf(attach(".dup", jsx(label("x"), {}))), document.body), /「\.dup」に当たる要素が <body> の中に 2 個/);
 });
 
 test("Attach の失敗で何も置かれず、そのあとの createRoot は通る", () => {
-  assert.throws(() => createRoot(document.body, folioOf(attach("#nothing", jsx(label("x"), {})))));
+  assert.throws(() => createRoot(folioOf(attach("#nothing", jsx(label("x"), {}))), document.body));
   assert.equal(document.body.hasAttribute("data-stanza"), false);
   assert.equal(document.querySelectorAll("p.label").length, 0);
   withDiv("ok");
-  track(createRoot(document.body, folioOf(attach("#ok", jsx(label("y"), {})))));
+  track(createRoot(folioOf(attach("#ok", jsx(label("y"), {}))), document.body));
   assert.equal(document.querySelector("#ok")?.textContent, "y");
 });
 
 test("根のタグが合わないと例外になり、根は使われない", () => {
-  assert.throws(() => createRoot(document.documentElement, folioOf()), /根は <body> なので.*document\.body.*渡されたのは <html>/);
-  assert.throws(() => createRoot(host("main"), folioOf()), /渡されたのは <main>/);
+  assert.throws(() => createRoot(folioOf(), document.documentElement), /根は <body> なので.*document\.body.*渡されたのは <html>/);
+  assert.throws(() => createRoot(folioOf(), host("main")), /渡されたのは <main>/);
   const Html = folio(() => ({ view: html(jsx("html", {})) }));
-  assert.throws(() => createRoot(document.body, Html), /根は <html> なので.*document\.documentElement.*渡されたのは <body>/);
-  track(createRoot(document.body, folioOf()));
+  assert.throws(() => createRoot(Html, document.body), /根は <html> なので.*document\.documentElement.*渡されたのは <body>/);
+  track(createRoot(folioOf(), document.body));
 });
 
 test("createRoot にスタンザを渡すと例外になる", () => {
-  assert.throws(() => createRoot(document.body, label("x") as never), /folio\(…\) で定義したフォリオ/);
+  assert.throws(() => createRoot(label("x") as never, document.body), /folio\(…\) で定義したフォリオ/);
 });
 
 test("createRoot を 2 回呼ぶと、2 回目は例外になり、1 つ目は動き続ける", () => {
@@ -97,8 +97,8 @@ test("createRoot を 2 回呼ぶと、2 回目は例外になり、1 つ目は�
     return { view: html(jsx("div", { children: [jsx("output", { children: state.bind.n }), jsx("button", { onClick: actions.inc })] })) };
   });
   const a = withDiv("a");
-  track(createRoot(document.body, folioOf(attach("#a", jsx(Counter, {})))));
-  assert.throws(() => createRoot(document.body, folioOf()), /ルートは文書に 1 つです/);
+  track(createRoot(folioOf(attach("#a", jsx(Counter, {}))), document.body));
+  assert.throws(() => createRoot(folioOf(), document.body), /ルートは文書に 1 つです/);
   assert.equal(document.body.hasAttribute("data-stanza"), true);
   click(a.querySelector("button")!);
   assert.equal(a.querySelector("output")?.textContent, "1");
@@ -110,7 +110,7 @@ test("stop すると、置いたものが外れ、静的な要素は残り、再
   fixed.textContent = "静的";
   document.body.prepend(fixed);
   const App = () => folioOf(attach("#a", jsx(label("A"), {})), jsx(label("tail"), {}));
-  const root = track(createRoot(document.body, App()));
+  const root = track(createRoot(App(), document.body));
   assert.equal(document.querySelectorAll("p.label").length, 2);
   root.stop();
   assert.equal(document.querySelectorAll("p.label").length, 0);
@@ -118,16 +118,16 @@ test("stop すると、置いたものが外れ、静的な要素は残り、再
   assert.equal(a.parentElement, document.body);
   assert.equal(fixed.textContent, "静的");
   assert.equal(document.body.hasAttribute("data-stanza"), false);
-  track(createRoot(document.body, App()));
+  track(createRoot(App(), document.body));
   assert.equal(document.querySelectorAll("p.label").length, 2);
 });
 
 test("stop を 2 回呼んでも壊れない", () => {
-  const root = track(createRoot(document.body, folioOf(jsx(label("x"), {}))));
+  const root = track(createRoot(folioOf(jsx(label("x"), {})), document.body));
   root.stop();
   root.stop();
   assert.equal(document.querySelectorAll("p.label").length, 0);
-  track(createRoot(document.body, folioOf()));
+  track(createRoot(folioOf(), document.body));
 });
 
 test("stop した後は、外れた要素を文書に戻しても、置いたスタンザの操作が効かない(abort される)", () => {
@@ -135,7 +135,7 @@ test("stop した後は、外れた要素を文書に戻しても、置いたス
     const [state, actions] = useState({ n: 0 }, { inc: st => ({ n: st.n + 1 }) });
     return { view: html(jsx("div", { children: [jsx("output", { children: state.bind.n }), jsx("button", { onClick: actions.inc })] })) };
   });
-  const root = track(createRoot(document.body, folioOf(jsx(Counter, {}))));
+  const root = track(createRoot(folioOf(jsx(Counter, {})), document.body));
   const button = document.querySelector("button")!;
   const output = document.querySelector("output")!;
   click(button);
@@ -158,7 +158,7 @@ test("フォリオが管理しない静的な HTML は、起動しても操作�
     return { view: html(body(attach("#a", jsx("button", { onClick: actions.inc, children: state.bind.n })))) };
   });
   const errors = captureErrors();
-  const root = track(createRoot(document.body, App));
+  const root = track(createRoot(App, document.body));
   const staticParts = () => ["header", "footer"].map(t => document.querySelector(t)!.outerHTML);
   assert.deepEqual(staticParts(), ['<header id="h" class="x">見出し</header>', "<footer>脚注</footer>"]);
   click(document.querySelector("button")!);
@@ -173,7 +173,7 @@ test("フォリオが管理しない静的な HTML は、起動しても操作�
 test("静的な要素を手で書き換えても、開発時の見張りは何も言わない", async () => {
   document.body.innerHTML = `<header id="h">見出し</header><div id="a"></div>`;
   const errors = captureErrors();
-  track(createRoot(document.body, folioOf(attach("#a", jsx(label("x"), {})))));
+  track(createRoot(folioOf(attach("#a", jsx(label("x"), {}))), document.body));
   assertDev();
   document.querySelector("#h")!.setAttribute("data-hand", "1");
   document.querySelector("#h")!.textContent = "手書き";
@@ -190,7 +190,7 @@ test("フォリオの props を持たない状態と操作は、根の直下の�
     const [state, actions] = useState({ n: 3 }, { inc: st => ({ n: st.n + 1 }) });
     return { view: html(body(jsx(Item, { n: state.bind.n, inc: actions.inc }))) };
   });
-  track(createRoot(document.body, App));
+  track(createRoot(App, document.body));
   const button = document.querySelector("button")!;
   assert.equal(button.textContent, "3");
   click(button);
@@ -218,7 +218,7 @@ const layoutApp = () => folio(({ useState }) => {
 });
 
 test("チャネルは、起動した時点で <html> の属性と CSS 変数に書かれる", () => {
-  track(createRoot(document.body, layoutApp()));
+  track(createRoot(layoutApp(), document.body));
   const el = document.documentElement;
   assert.equal(el.getAttribute("data-lay-mode"), "list");
   assert.equal(el.getAttribute("data-lay-dense"), "false");
@@ -227,7 +227,7 @@ test("チャネルは、起動した時点で <html> の属性と CSS 変数に�
 });
 
 test("状態が変わると、チャネルの属性が更新される", () => {
-  track(createRoot(document.body, layoutApp()));
+  track(createRoot(layoutApp(), document.body));
   click(document.querySelector("#grid")!);
   assert.equal(document.documentElement.getAttribute("data-lay-mode"), "grid");
   assert.equal(document.documentElement.getAttribute("data-lay-dense"), "false");
@@ -242,7 +242,7 @@ test("根が <html> のフォリオでも、チャネルは <html> に書かれ�
     const [state] = useState({ gap: 5 }, {});
     return { view: html(jsx("html", {})), channels: [layout.from(state, st => ({ mode: "grid" as const, gap: st.gap, dense: true }))] };
   });
-  track(createRoot(document.documentElement, App));
+  track(createRoot(App, document.documentElement));
   assert.equal(document.documentElement.getAttribute("data-lay-mode"), "grid");
   assert.equal(document.documentElement.style.getPropertyValue("--lay-gap"), "5px");
 });
@@ -252,12 +252,12 @@ test("数値のチャネルは、範囲外の値を範囲に丸めて書く", ()
     const [state] = useState({ gap: 100 }, {});
     return { view: html(body()), channels: [layout.from(state, st => ({ mode: "list" as const, gap: st.gap, dense: false }))] };
   });
-  track(createRoot(document.body, App));
+  track(createRoot(App, document.body));
   assert.equal(document.documentElement.style.getPropertyValue("--lay-gap"), "32px");
 });
 
 test("stop したとき、書いたチャネルの値(属性と CSS 変数)を <html> から外す", () => {
-  const root = track(createRoot(document.body, layoutApp()));
+  const root = track(createRoot(layoutApp(), document.body));
   const el = document.documentElement;
   assert.equal(el.getAttribute("data-lay-mode"), "list");
   root.stop();
@@ -272,7 +272,7 @@ test("stop で外すのはフォリオが書いたチャネルの値だけで、
   el.setAttribute("lang", "ja");
   el.setAttribute("data-theme", "dark");
   el.style.setProperty("--mine", "1px");
-  const root = track(createRoot(document.body, layoutApp()));
+  const root = track(createRoot(layoutApp(), document.body));
   assert.equal(el.style.getPropertyValue("--lay-gap"), "8px");
   root.stop();
   assert.equal(el.getAttribute("lang"), "ja");
@@ -284,7 +284,7 @@ test("stop で外すのはフォリオが書いたチャネルの値だけで、
 
 test("stop でチャネルの値を外しても、開発時の見張りは鳴らない", async () => {
   const errors = captureErrors();
-  const root = track(createRoot(document.body, layoutApp()));
+  const root = track(createRoot(layoutApp(), document.body));
   assertDev();
   await flush();
   root.stop();
@@ -314,7 +314,7 @@ const liveApp = (theme: ReturnType<typeof externalValue<{ mode: "list" | "grid";
 
 test("チャネルの from は外の値(LiveValue)も受け取り、起動した時点の値を <html> に書く", () => {
   const theme = externalValue({ mode: "grid" as "list" | "grid", gap: 12 });
-  track(createRoot(document.body, liveApp(theme)));
+  track(createRoot(liveApp(theme), document.body));
   assert.equal(document.documentElement.getAttribute("data-lay-mode"), "grid");
   assert.equal(document.documentElement.style.getPropertyValue("--lay-gap"), "12px");
 });
@@ -323,7 +323,7 @@ test("外の値が変わると、チャネルだけを書き直す。フォリ�
   const errors = captureErrors();
   const theme = externalValue({ mode: "list" as "list" | "grid", gap: 8 });
   const App = liveApp(theme);
-  track(createRoot(document.body, App));
+  track(createRoot(App, document.body));
   assertDev();
   await flush();
   const before = { ...devStats().renders };
@@ -338,7 +338,7 @@ test("外の値が変わると、チャネルだけを書き直す。フォリ�
 
 test("stop すると外の値の購読を外し、その後に値が変わっても <html> に書かない", () => {
   const theme = externalValue({ mode: "grid" as "list" | "grid", gap: 8 });
-  const root = track(createRoot(document.body, liveApp(theme)));
+  const root = track(createRoot(liveApp(theme), document.body));
   assert.equal(theme.listeners, 1);
   root.stop();
   assert.equal(theme.listeners, 0);
@@ -358,7 +358,7 @@ test("フォリオの状態と外の値を、別々のチャネルに同時に�
       channels: [layout.from(state, st => ({ mode: st.mode, gap: 8, dense: false })), other.from(flag, on => ({ on }))],
     };
   });
-  track(createRoot(document.body, App));
+  track(createRoot(App, document.body));
   assert.equal(document.documentElement.getAttribute("data-liv-on"), "true");
   click(document.querySelector("#grid")!);
   assert.equal(document.documentElement.getAttribute("data-lay-mode"), "grid");
@@ -378,9 +378,9 @@ test("チャネルの from:外の値の型と map の型が合わなければ型
 
 test("stop でチャネルの値を外した後、createRoot し直すと値がまた書かれ、もう一度 stop するとまた外れる", () => {
   const el = document.documentElement;
-  track(createRoot(document.body, layoutApp())).stop();
+  track(createRoot(layoutApp(), document.body)).stop();
   assert.equal(el.hasAttribute("data-lay-mode"), false);
-  const again = track(createRoot(document.body, layoutApp()));
+  const again = track(createRoot(layoutApp(), document.body));
   assert.equal(el.getAttribute("data-lay-mode"), "list");
   assert.equal(el.getAttribute("data-lay-dense"), "false");
   assert.equal(el.style.getPropertyValue("--lay-gap"), "8px");
@@ -401,14 +401,14 @@ test("createRoot が起動の途中で失敗したら、書いたチャネルの
     };
   });
   el.setAttribute("lang", "ja");
-  assert.throws(() => createRoot(document.body, App), /フォリオの connect が失敗/);
+  assert.throws(() => createRoot(App, document.body), /フォリオの connect が失敗/);
   assert.equal(seen, "grid 5px");   // 失敗の前に、チャネルの値は書かれていた
   assert.deepEqual(el.getAttributeNames(), ["lang"]);
 });
 
 test("起動の途中で失敗した巻き戻しでチャネルの値を外しても、開発時の見張りは鳴らない", async () => {
   const errors = captureErrors();
-  track(createRoot(document.body, layoutApp())).stop();   // 見張りを先に動かしておく
+  track(createRoot(layoutApp(), document.body)).stop();   // 見張りを先に動かしておく
   assertDev();
   const App = folio(({ useState }) => {
     const [state] = useState({ gap: 5 }, {});
@@ -418,7 +418,7 @@ test("起動の途中で失敗した巻き戻しでチャネルの値を外し�
       connect: () => { throw new Error("フォリオの connect が失敗"); },
     };
   });
-  assert.throws(() => createRoot(document.body, App), /フォリオの connect が失敗/);
+  assert.throws(() => createRoot(App, document.body), /フォリオの connect が失敗/);
   await flush();
   assert.equal(document.documentElement.hasAttribute("data-lay-mode"), false);
   assert.deepEqual(devStats().violations, {});
@@ -427,11 +427,11 @@ test("起動の途中で失敗した巻き戻しでチャネルの値を外し�
 
 test("stop で外した名前は忘れる:後で利用者のコードが同じ名前の属性と CSS 変数を書いても、チャネルのない次のフォリオの stop では消えない", () => {
   const el = document.documentElement;
-  track(createRoot(document.body, layoutApp())).stop();
+  track(createRoot(layoutApp(), document.body)).stop();
   assert.equal(el.hasAttribute("data-lay-mode"), false);
   el.setAttribute("data-lay-mode", "mine");
   el.style.setProperty("--lay-gap", "3px");
-  track(createRoot(document.body, folioOf(jsx("p", { children: "x" })))).stop();
+  track(createRoot(folioOf(jsx("p", { children: "x" })), document.body)).stop();
   assert.equal(el.getAttribute("data-lay-mode"), "mine");
   assert.equal(el.style.getPropertyValue("--lay-gap"), "3px");
 });
@@ -440,7 +440,7 @@ test("チャネルと同じ名前の属性がもとから <html> にあった場
   const el = document.documentElement;
   el.setAttribute("data-lay-mode", "grid");
   el.setAttribute("lang", "ja");
-  const root = track(createRoot(document.body, layoutApp()));
+  const root = track(createRoot(layoutApp(), document.body));
   assert.equal(el.getAttribute("data-lay-mode"), "list");
   root.stop();
   assert.equal(el.getAttribute("data-lay-mode"), null);
@@ -452,8 +452,8 @@ test("stop した後の再起動で、チャネルが新しい値に更新され
     const [state] = useState({ mode }, {});
     return { view: html(body()), channels: [layout.from(state, st => ({ mode: st.mode, gap: 1, dense: false }))] };
   });
-  track(createRoot(document.body, App("list"))).stop();
-  track(createRoot(document.body, App("grid")));
+  track(createRoot(App("list"), document.body)).stop();
+  track(createRoot(App("grid"), document.body));
   assert.equal(document.documentElement.getAttribute("data-lay-mode"), "grid");
 });
 
@@ -463,7 +463,7 @@ test("同じチャネルを channels に 2 回書くと、定義時に例外に�
     const w = layout.from(state, () => ({ mode: "list" as const, gap: 1, dense: false }));
     return { view: html(body()), channels: [w, w] };
   });
-  assert.throws(() => createRoot(document.body, App), /チャネル lay を channels に 2 回/);
+  assert.throws(() => createRoot(App, document.body), /チャネル lay を channels に 2 回/);
 });
 
 test("スタンザに channels を書くと例外になる", () => {
@@ -472,7 +472,7 @@ test("スタンザに channels を書くと例外になる", () => {
     const [state] = useState({ gap: 1 }, {});
     return { view: html(jsx("p", {})), channels: [layout.from(state, () => ({ mode: "list" as const, gap: 1, dense: false }))] };
   });
-  assert.throws(() => createRoot(document.body, folioOf(jsx(S, {}))), /channels はフォリオ/);
+  assert.throws(() => createRoot(folioOf(jsx(S, {})), document.body), /channels はフォリオ/);
 });
 
 // ---- CSS ----
@@ -481,7 +481,7 @@ test("フォリオとスタンザの CSS が、文書の adoptedStyleSheets に�
   const S = stanza(() => ({ view: html(jsx("p", {})), style: css`:scope { color: red; }` }));
   const App = folio(() => ({ view: html(body(jsx(S, {}))), style: css`:scope { margin: 0; }` }));
   const before = document.adoptedStyleSheets.length;
-  track(createRoot(document.body, App));
+  track(createRoot(App, document.body));
   assert.equal(document.adoptedStyleSheets.length, before + 2);
   const text = document.adoptedStyleSheets.slice(before).map(sheetText).join("");
   assert.match(text, /margin: 0/);
@@ -493,7 +493,7 @@ test("スタンザとフォリオの CSS はレイヤー poetic に入り、ラ�
   const App = folio(() => ({ view: html(body(jsx(S, {}))), style: css`:scope { margin: 0; }` }));
   const before = document.adoptedStyleSheets.length;
   const styles = document.head.querySelectorAll("style").length;
-  track(createRoot(document.body, App));
+  track(createRoot(App, document.body));
   const added = document.adoptedStyleSheets.slice(before);
   assert.equal(added.length, 2);
   for (const sheet of added) assert.match(sheetText(sheet), /^@layer poetic \{\n@scope /);
@@ -502,9 +502,9 @@ test("スタンザとフォリオの CSS はレイヤー poetic に入り、ラ�
 
 test("起動し直しても、同じフォリオの CSS は重ねて入らない", () => {
   const App = folio(() => ({ view: html(body()), style: css`:scope { padding: 0; }` }));
-  track(createRoot(document.body, App)).stop();
+  track(createRoot(App, document.body)).stop();
   const count = document.adoptedStyleSheets.length;
-  track(createRoot(document.body, App));
+  track(createRoot(App, document.body));
   assert.equal(document.adoptedStyleSheets.length, count);
 });
 
@@ -516,9 +516,9 @@ test("チャネルの値が定義域の外のとき、起動が例外になる",
     const [state] = useState({ mode: "wide" }, {});
     return { view: html(body()), channels: [layout.from(state, st => ({ mode: st.mode as never, gap: 1, dense: false }))] };
   });
-  assert.throws(() => createRoot(document.body, App), /oneOf の候補にない値です: wide/);
+  assert.throws(() => createRoot(App, document.body), /oneOf の候補にない値です: wide/);
   assert.equal(document.body.hasAttribute("data-stanza"), false);
-  track(createRoot(document.body, folioOf()));
+  track(createRoot(folioOf(), document.body));
 });
 
 test("操作で状態が定義域の外になると、例外が報告される(現状は属性が前の値のまま残る)", () => {
@@ -529,7 +529,7 @@ test("操作で状態が定義域の外になると、例外が報告される(�
       channels: [layout.from(state, st => ({ mode: st.mode as never, gap: 1, dense: false }))],
     };
   });
-  track(createRoot(document.body, App));
+  track(createRoot(App, document.body));
   const reported: string[] = [];
   const onError = (e: Event) => {
     reported.push(String((e as ErrorEvent).error?.message ?? (e as ErrorEvent).message));
@@ -552,7 +552,7 @@ test("操作で状態が定義域の外になると、例外が報告される(�
 test("Attach の置き先に元から子があっても残り、置いたものは末尾に足され、stop で外れるのは置いたものだけ", () => {
   const a = withDiv("a");
   a.innerHTML = "<i>前</i>";
-  const root = track(createRoot(document.body, folioOf(attach("#a", jsx(label("new"), {})))));
+  const root = track(createRoot(folioOf(attach("#a", jsx(label("new"), {}))), document.body));
   assert.deepEqual([...a.children].map(c => c.localName), ["i", "p"]);
   root.stop();
   assert.deepEqual([...a.children].map(c => c.localName), ["i"]);
@@ -560,7 +560,7 @@ test("Attach の置き先に元から子があっても残り、置いたもの�
 
 test("<html> 根のフォリオで、根の直下に書いた子は <html> の末尾に足される", () => {
   const App = folio(() => ({ view: html(jsx("html", { children: jsx(label("H"), {}) })) }));
-  const root = track(createRoot(document.documentElement, App));
+  const root = track(createRoot(App, document.documentElement));
   assert.equal(document.documentElement.lastElementChild?.localName, "p");
   assert.equal(document.documentElement.lastElementChild?.textContent, "H");
   root.stop();
@@ -570,7 +570,7 @@ test("<html> 根のフォリオで、根の直下に書いた子は <html> の�
 test("Attach に置いたスタンザでない素の要素を手で書き換えると、開発時の見張りが報告する", async () => {
   withDiv("a");
   const errors = captureErrors();
-  track(createRoot(document.body, folioOf(attach("#a", jsx("section", { id: "plain" })))));
+  track(createRoot(folioOf(attach("#a", jsx("section", { id: "plain" }))), document.body));
   assertDev();
   document.querySelector("#plain")!.setAttribute("data-hand", "1");
   await flush();
@@ -579,7 +579,7 @@ test("Attach に置いたスタンザでない素の要素を手で書き換え�
 
 test("根の直下に置いた素の要素を手で書き換えると、開発時の見張りが報告する", async () => {
   const errors = captureErrors();
-  track(createRoot(document.body, folioOf(jsx("section", { id: "plain" }))));
+  track(createRoot(folioOf(jsx("section", { id: "plain" })), document.body));
   assertDev();
   document.querySelector("#plain")!.setAttribute("data-hand", "1");
   await flush();
@@ -588,7 +588,7 @@ test("根の直下に置いた素の要素を手で書き換えると、開発�
 
 test("stop した後は、外れた要素を文書に戻して書き換えても、開発時の見張りは黙る", async () => {
   const errors = captureErrors();
-  const root = track(createRoot(document.body, folioOf(jsx("section", { id: "plain" }))));
+  const root = track(createRoot(folioOf(jsx("section", { id: "plain" })), document.body));
   assertDev();
   const section = document.querySelector("#plain")!;
   root.stop();
@@ -599,14 +599,14 @@ test("stop した後は、外れた要素を文書に戻して書き換えても
 });
 
 test("Attach の to が根の外の要素(<head>、<html>)にだけ当たるときは、0 個の例外になる", () => {
-  assert.throws(() => createRoot(document.body, folioOf(attach("head", jsx(label("x"), {})))), /「head」に当たる要素が <body> の中に 0 個/);
-  assert.throws(() => createRoot(document.body, folioOf(attach("html", jsx(label("x"), {})))), /「html」に当たる要素が <body> の中に 0 個/);
-  track(createRoot(document.body, folioOf()));
+  assert.throws(() => createRoot(folioOf(attach("head", jsx(label("x"), {}))), document.body), /「head」に当たる要素が <body> の中に 0 個/);
+  assert.throws(() => createRoot(folioOf(attach("html", jsx(label("x"), {}))), document.body), /「html」に当たる要素が <body> の中に 0 個/);
+  track(createRoot(folioOf(), document.body));
 });
 
 test("チャネルが書く <html> の属性を手で書き換えると報告され、チャネル以外の <html> の属性では黙る", async () => {
   const errors = captureErrors();
-  track(createRoot(document.body, layoutApp()));
+  track(createRoot(layoutApp(), document.body));
   assertDev();
   document.documentElement.setAttribute("lang", "ja");
   await flush();
@@ -653,7 +653,7 @@ for (const [where, wrap, setup] of [
 ] as const) {
   test(`${where}に present で後から置いた要素は、フォリオのものとして束縛・操作・一覧・子のスタンザが動く`, () => {
     setup();
-    track(createRoot(document.body, lateApp(wrap)));
+    track(createRoot(lateApp(wrap), document.body));
     const q = (selector: string) => document.querySelector(selector);
     assert.equal(q(".late"), null);
     click(q(".toggle")!);
@@ -680,7 +680,7 @@ for (const [where, wrap, setup] of [
 
   test(`${where}に present で後から置いた要素とスタンザは、stop で外れる`, () => {
     setup();
-    const root = createRoot(document.body, lateApp(wrap));
+    const root = createRoot(lateApp(wrap), document.body);
     click(document.querySelector(".toggle")!);
     assert.equal(document.querySelectorAll(".late, .child").length, 3);
     root.stop();
@@ -689,7 +689,7 @@ for (const [where, wrap, setup] of [
 
   test(`${where}に present で後から置いた要素への、描き直し以外の書き込みを見張りが数える`, async () => {
     setup();
-    track(createRoot(document.body, lateApp(wrap)));
+    track(createRoot(lateApp(wrap), document.body));
     assertDev();
     click(document.querySelector(".toggle")!);
     await flush();

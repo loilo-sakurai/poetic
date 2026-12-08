@@ -46,7 +46,7 @@ const withApp = () => document.body.replaceChildren(Object.assign(document.creat
 
 test("createRoot はフォリオの <Attach> にスタンザを置き、stop で外す", () => {
   withApp();
-  const root = track(createRoot(document.body, App()));
+  const root = track(createRoot(App(), document.body));
   assert.equal(document.querySelector("#app output")?.textContent, "0");
   assert.equal(document.body.hasAttribute("data-stanza"), true);
   root.stop();
@@ -57,7 +57,7 @@ test("createRoot はフォリオの <Attach> にスタンザを置き、stop で
 // createRoot は文書に 1 つ。前のテストが止め忘れた root を track が止めるので、ここで createRoot が通る
 test("止め忘れた root は track が afterEach で止める(1/2:止めずに終わる)", () => {
   withApp();
-  track(createRoot(document.body, App()));
+  track(createRoot(App(), document.body));
   assert.equal(document.body.hasAttribute("data-stanza"), true);
 });
 
@@ -65,7 +65,7 @@ test("止め忘れた root は track が afterEach で止める(2/2:前のテス
   assert.equal(document.body.hasAttribute("data-stanza"), false);
   assert.equal(document.body.children.length, 0);
   withApp();
-  track(createRoot(document.body, App()));
+  track(createRoot(App(), document.body));
   assert.equal(document.querySelector("#app output")?.textContent, "0");
 });
 
@@ -155,7 +155,7 @@ test("フォリオの stores:createRoot が提供し、<Attach> のスタンザ�
     const [state, actions] = useState({ n: 7 }, { bump: st => ({ n: st.n + 1 }) });
     return { view: html(jsx("body", { children: jsx(Attach, { to: "#app", children: jsx(Show, {}) }) })), stores: [counterStore.from(state, actions)] };
   });
-  track(createRoot(document.body, Store));
+  track(createRoot(Store, document.body));
   assert.equal(document.querySelector("#app output")?.textContent, "7");
   click(document.querySelector("#app button")!);
   assert.equal(document.querySelector("#app output")?.textContent, "8");
@@ -176,9 +176,9 @@ test("createRoot が start の中で失敗しても、次の createRoot が動�
     view: html(jsx("div", {})),
     connect: () => { throw new Error("connect 失敗"); },
   }));
-  assert.throws(() => createRoot(document.body, provide(Boom)), /connect 失敗/);
+  assert.throws(() => createRoot(provide(Boom), document.body), /connect 失敗/);
   withApp();
-  track(createRoot(document.body, provide(Counter)));
+  track(createRoot(provide(Counter), document.body));
   assert.equal(document.querySelector("#app output")?.textContent, "0");
 });
 
