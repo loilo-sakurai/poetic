@@ -55,6 +55,7 @@
 
 ### 骨格
 
+- **`<Attach to>` を子の属性 `attach` にする(決めた、未実装)。**`<NoteList attach="#notes" />`。log.md「フォリオの view / style は残し、Attach を子の属性にする」。
 - **A3 操作への引数**:名前付きの 1 つの値(`.with({ id: row.bind.id, mode: "pin" })`、Stimulus の params に近い)を試作した(log.md「名前付きの引数と useTask」)。残り:部分適用(親が `id` を決め、子が `text` を足す)、イベントの情報(`event.detail`、入力の値)を引数にするか。
 - **ページをまたぐ状態(MPA)**:状態はページかスタンザが持ち、依存で配る。ページをまたいで同じ状態を持つ方法(保存、URL)は決めていない。
 - **B10 保存をどこで配線するか**:いまは `connect` の中で状態を購読して書いている(examples/sidebar)。保存専用のスタンザや道具にするかは決めていない。
