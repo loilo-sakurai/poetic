@@ -821,7 +821,7 @@ test("フォリオの stop の後で、外の値のストアで同じストア�
   assert.equal(text(place, ".shown"), "31");
   off();
   assert.equal(place.children.length, 0);
-  assert.throws(() => mount(Shown(), place), /ストア integration-shared が提供されていません。一度提供されましたが、その提供は終わっています/);
+  assert.throws(() => mount(Shown(), place), /ストア integration-shared が提供されていません。フォリオの stores に/);
   assert.equal(place.children.length, 0);
 });
 

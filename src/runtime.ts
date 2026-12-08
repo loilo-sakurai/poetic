@@ -37,13 +37,8 @@ interface Instance {
   inputs: unknown[] | undefined;
   /** useStore したストアの実体(番号は def.stores と同じ) */
   stores: StoreEntry[];
-  /** このインスタンスを含む、いちばん外の単位(mount かルート)。読んでいるストアの提供が終わったら、単位ごと止める */
-  unit: Unit;
   stop(): void;
 }
-
-/** 外から止められる単位:mount() 1 回分か、ルート(フォリオ)。stop は何度呼んでもよい */
-interface Unit { stop(): void }
 
 const instances = new WeakMap<Element, Instance>();
 
@@ -54,25 +49,17 @@ interface StoreEntry {
   actions: Readonly<Record<string, (...args: unknown[]) => void>>;
   /** 提供した側(エラーの文面に使う) */
   by: string;
-  /** いま useStore で読んでいるインスタンス。提供が終わったら、それぞれの単位(mount かルート)を止める */
-  readers: Set<Instance>;
 }
 /** 文書に提供されたストア(契約 → 実体)。ストアごとに 1 つ */
 const provided = new Map<StoreContract, StoreEntry>();
-/** 一度提供されて、いまは提供が終わっているストア(エラーの文面で、提供されたことがないのと区別する) */
-const ended = new WeakSet<StoreContract>();
 
 function provide(store: StoreContract, entry: StoreEntry, signal: AbortSignal) {
   const current = provided.get(store);
   if (current) throw new Error(`ストア ${store.name} はもう提供されています(${current.by})。ストアは文書に 1 つです`);
   provided.set(store, entry);
+  // 提供はフォリオの stop で終わる。読んでいるスタンザもフォリオに属するので、同じ stop で止まっている
   signal.addEventListener("abort", () => {
-    if (provided.get(store) === entry) { provided.delete(store); ended.add(store); }
-    // 読んでいるスタンザを DOM に残すと、表示は古いまま、操作は黙って何もしない。読むインスタンスを含む単位(mount かルート)を、まるごと止めて外す。
-    // 止めるのは中断(abort)だけで、ここでは投げない。もう止まっている単位(止めている最中のフォリオ自身など)には何も起きない
-    const units = new Set([...entry.readers].map(inst => inst.unit));
-    entry.readers.clear();
-    for (const unit of units) unit.stop();
+    if (provided.get(store) === entry) provided.delete(store);
   }, { once: true });
 }
 
@@ -197,7 +184,7 @@ export function createRoot(App: FolioComponent, el?: Element): RootHandle {
       });
       root.setAttribute("data-stanza", def.id);
     });
-    start(def, root, signal, undefined, { stop: () => own.abort() });
+    start(def, root, signal, undefined);
   } catch (error) {
     own.abort();   // 置いたものを外し(remove)、起動した分のインスタンスと、提供したストアを片付ける
     throw error;
@@ -299,7 +286,7 @@ function place<N>(stanza: StanzaComponent<any, N>, element: Element, options: Mo
   // 起動の途中で止まることがある(connect が、読んでいるストアの提供を終わらせる、など)。外す処理は起動の前に付ける
   signal.addEventListener("abort", () => root.remove(), { once: true });
   // 起動に失敗したら(ストアが提供されていない、など)、足した要素を外して投げ直す
-  try { inst = start(def, root, signal, deps, { stop: () => own.abort() }); }
+  try { inst = start(def, root, signal, deps); }
   catch (error) { own.abort(); runtimeWrite(() => root.remove()); throw error; }
   return { element: root, stop: () => own.abort() };
 }
@@ -413,10 +400,10 @@ function placementOwner(stanzaRoot: Element): Element | null {
   return ownerElement(parent);
 }
 
-function start(def: Def, root: Element, parentSignal: AbortSignal, deps: Record<string, unknown> | undefined, unit: Unit): Instance {
+function start(def: Def, root: Element, parentSignal: AbortSignal, deps: Record<string, unknown> | undefined): Instance {
   const own = new AbortController();
   const inst: Instance = {
-    def, root, deps, unit,
+    def, root, deps,
     signal: AbortSignal.any([parentSignal, own.signal]),
     mounted: false,
     states: [], actions: [], children: new Map(), rows: [], attached: new Map(),
@@ -438,11 +425,11 @@ function start(def: Def, root: Element, parentSignal: AbortSignal, deps: Record<
     if ("live" in p.source) {
       // 外の値:get はメソッドとして呼び、subscribe は解除関数も中断のときに呼ぶ
       const live = p.source.live;
-      provide(p.store, { get: () => live.get(), subscribe: adoptSubscribe(live) as StoreEntry["subscribe"], actions: p.source.actions as StoreEntry["actions"], by, readers: new Set() }, inst.signal);
+      provide(p.store, { get: () => live.get(), subscribe: adoptSubscribe(live) as StoreEntry["subscribe"], actions: p.source.actions as StoreEntry["actions"], by }, inst.signal);
       continue;
     }
     const cell = inst.states[p.source.state]!;
-    provide(p.store, { get: cell.get, subscribe: cell.subscribe as StoreEntry["subscribe"], actions: Object.freeze(inst.actions[p.source.actions]!), by, readers: new Set() }, inst.signal);
+    provide(p.store, { get: cell.get, subscribe: cell.subscribe as StoreEntry["subscribe"], actions: Object.freeze(inst.actions[p.source.actions]!), by }, inst.signal);
   }
   // 外の値(LiveValue)を写すチャネル。変わったら、そのチャネルだけを書き直す(フォリオは描き直さない)
   for (const write of def.writes) {
@@ -455,13 +442,9 @@ function start(def: Def, root: Element, parentSignal: AbortSignal, deps: Record<
   inst.stores = def.stores.map(store => {
     const entry = provided.get(store);
     if (!entry) {
-      throw new Error(ended.has(store)
-        ? `${def.id}: ストア ${store.name} が提供されていません。一度提供されましたが、その提供は終わっています(フォリオの stop)。提供するフォリオを起動し直してから、このスタンザを置き直します`
-        : `${def.id}: ストア ${store.name} が提供されていません。フォリオの stores に ${store.name}.from(state, actions) を書きます`);
+      throw new Error(`${def.id}: ストア ${store.name} が提供されていません。フォリオの stores に ${store.name}.from(state, actions) を書きます`);
     }
     entry.subscribe(() => update(inst), { signal: inst.signal });
-    entry.readers.add(inst);
-    inst.signal.addEventListener("abort", () => entry.readers.delete(inst), { once: true });
     return entry;
   });
   instances.set(root, inst);
@@ -472,7 +455,7 @@ function start(def: Def, root: Element, parentSignal: AbortSignal, deps: Record<
     if (inst.signal.aborted) break;   // 子の connect が単位を止めた。残りの子は起動しない
     if (el.hasAttribute("data-key") || inst.children.has(el) || instances.has(el)) continue;   // 先に mount したものは別に動いている
     const childDef = defById(el.getAttribute("data-stanza")!);
-    inst.children.set(el, start(childDef, el, inst.signal, resolveDeps(inst, el), inst.unit));
+    inst.children.set(el, start(childDef, el, inst.signal, resolveDeps(inst, el)));
   }
 
   // 2. 最初の描画(ビルドした HTML と同じはずだが、書き手の値で揃える)。一覧の行の子と条件の子もここで動く
@@ -975,7 +958,7 @@ function reconcile(inst: Instance) {
       const child = inst.attached.get(el);
       if (child) { updateIfChanged(child); continue; }
       const childDef = defById(id);
-      const started = start(childDef, el, inst.signal, resolveDeps(inst, el), inst.unit);
+      const started = start(childDef, el, inst.signal, resolveDeps(inst, el));
       inst.attached.set(el, started);
     }
   });
@@ -1023,7 +1006,7 @@ function whens(inst: Instance, scope: Element = inst.root) {
         if (inst.signal.aborted) return;   // 置いた子の connect が単位を止めた。続きは置かない
         if (!childEl.hasAttribute("data-stanza") || placementOwner(childEl) !== inst.root || childEl.hasAttribute("data-key")) continue;
         const childDef = defById(childEl.getAttribute("data-stanza")!);
-        inst.children.set(childEl, start(childDef, childEl, inst.signal, resolveDeps(inst, childEl), inst.unit));
+        inst.children.set(childEl, start(childDef, childEl, inst.signal, resolveDeps(inst, childEl)));
       }
       whens(inst, el);
     } else if (!want && shown) {
@@ -1059,12 +1042,12 @@ function lifecycle(inst: Instance): boolean {
       const el = template.content.firstElementChild!.cloneNode(true) as Element;
       template.after(el);
       adoptPlaced(template, el);
-      inst.children.set(el, start(childDef, el, inst.signal, resolveDeps(inst, el), inst.unit));
+      inst.children.set(el, start(childDef, el, inst.signal, resolveDeps(inst, el)));
       // 差し込み口の中身にある、自分が置いたスタンザと条件
       for (const childEl of el.querySelectorAll("[data-stanza]")) {
         if (inst.signal.aborted) return false;
         if (placementOwner(childEl) !== inst.root || childEl.hasAttribute("data-key") || inst.children.has(childEl)) continue;
-        inst.children.set(childEl, start(defById(childEl.getAttribute("data-stanza")!), childEl, inst.signal, resolveDeps(inst, childEl), inst.unit));
+        inst.children.set(childEl, start(defById(childEl.getAttribute("data-stanza")!), childEl, inst.signal, resolveDeps(inst, childEl)));
       }
       whens(inst, el);
       placed = true;
