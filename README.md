@@ -37,7 +37,7 @@ npm には公開していないので、GitHub から入れる。コミットを
 npm install github:keroxp/poetic#<コミットの SHA>
 ```
 
-パッケージは TypeScript のソースのまま(`exports` は `src/*.ts` を指す)なので、Vite のように .ts を変換するバンドラで使う。
+パッケージは TypeScript のソースのまま(`exports` は `src/*.ts` を指す)なので、Vite のように .ts を変換するバンドラで使う。**Vite 8 以上が必要**(Vitest は Vite 8 の上で動くもの)。Vite 7 以前は JSX を esbuild で変換し、プラグインの JSX の設定が効かないので、プラグインが起動時に例外にする。
 
 ```ts
 // vite.config.ts

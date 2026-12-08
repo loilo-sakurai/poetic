@@ -1014,3 +1014,11 @@ todo で残っていた 3 件(open-questions.md の W28〜W30)を決めて実装
 - **examples/shared.css をレイヤー `base` に入れた。**レイヤーの外のままだと `button { padding; background; border }` がスタンザのボタンに勝つ。12 の例で、変える前と後の全要素の計算値を比べ、差がないことを見た(アニメーション中の opacity を除く)。
 - happy-dom は `@layer` のブロックを解析せず `cssRules` が空になる。テストはランタイムが入れた元の文字列を読む(`testing/dom.ts` の `sheetText`)。
 - 残り:Firefox と Safari では確かめていない。スタンザの CSS の `!important` を止める検査はない(RULES に書いただけ)。
+
+## Vite 8 以上だけを支える
+
+> 問い:Vite 7 では build も dev も `React is not defined` で真っ白になる(プラグインが JSX の設定を `oxc` でしか返さず、Vite 7 の esbuild が読まない)。支えるか。
+
+- **支えない。プラグインが Vite のバージョンを見て、8 より前なら起動時に例外にする。**黙って真っ白になる壊れ方をなくす。`esbuild` の設定を足して Vite 7 も支える案は、oxc が正の Vite 8 で古い側の荷物になるので退けた。
+- バージョンは `vite` の `version` で見る(`src/vite.js`)。README に下限を書いた。
+- 確かめたこと:Vite 7.3.8 で `vite build` と Vitest 3 が、この例外で止まる。Vite 8 で `npm run build` と、Vite 8 + Vitest 5 のテストが通る。

@@ -6,8 +6,12 @@
 
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { version } from "vite";
 
 const SRC = path.dirname(fileURLToPath(import.meta.url));
+
+/** 支える Vite の下限。Vite 7 以前は JSX を esbuild で変換するので、下の oxc の設定が効かない */
+const MIN_MAJOR = 8;
 
 /** @returns {import("vite").Plugin} */
 export function stanza() {
@@ -15,6 +19,11 @@ export function stanza() {
     name: "poetic",
     enforce: "pre",
     config() {
+      // 効かないまま進むと、ビルドは通り、ブラウザで React is not defined になって画面が真っ白になる。先に止める
+      const major = Number(version.split(".")[0]);
+      if (!(major >= MIN_MAJOR)) {
+        throw new Error(`Poetic の Vite プラグインは Vite ${MIN_MAJOR} 以上が必要です(いまは ${version})。Vite 7 以前は JSX を esbuild で変換するので、Poetic の JSX の設定が効きません`);
+      }
       return {
         resolve: {
           alias: [

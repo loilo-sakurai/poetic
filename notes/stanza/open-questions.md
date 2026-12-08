@@ -153,7 +153,7 @@ React / Solid / Vue / Svelte と比べ、既存の大きなアプリに `mount()
 - 出ていくときのアニメーションは、`document.startViewTransition` で包めば DOM を書かずに付く。仕組みを足すかは未定。
 - `data-*` の名前と CSS のセレクタの対応に、書き間違いの検査がない。
 
-確かめていないこと:型付き `attr()` の Firefox の対応。`@scope` と `@layer` の組み合わせの Firefox と Safari の対応(Chromium だけで確かめた)。W9、`onScroll` の例外、Vite 7 と Vitest は確かめた(log.md「検証と小さい修正をサブエージェントに分け…」)。
+確かめていないこと:型付き `attr()` の Firefox の対応。`@scope` と `@layer` の組み合わせの Firefox と Safari の対応(Chromium だけで確かめた)。W9、`onScroll` の例外、Vite 7 と Vitest は確かめた(log.md「検証と小さい修正をサブエージェントに分け…」)。Vite 7 以前は支えず、プラグインが例外にする(log.md「Vite 8 以上だけを支える」)。
 
 テストを書いた後の状態(log.md「ランタイムのテストを書き、見つかったバグを直した」):
 
