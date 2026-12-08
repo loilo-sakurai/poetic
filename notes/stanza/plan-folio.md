@@ -1,6 +1,6 @@
 # 計画:フォリオを入口に一本化する
 
-2026-12-08 時点の計画。まだ実装していない。決めた経緯は log.md(「入口をフォリオに一本化し、フォリオは文書に 1 つのままにする」)、開いている問いは open-questions.md。
+2026-12-08 時点の計画。手順 1〜4 は実装した(`<Attach>` の扱いは保留)。決めた経緯は log.md(「入口をフォリオに一本化し、フォリオは文書に 1 つのままにする」)、開いている問いは open-questions.md。
 
 ## 目的
 
@@ -61,7 +61,7 @@ app.mount(NoteList, document.querySelector("#notes")!);
 1. ~~`store.from(LiveValue)` を足す。~~(済)
 2. ~~`createRoot(フォリオ, 根?)` と `handle.mount` を足し、置き場所の検査を入れる。~~(済。log.md「createRoot(フォリオ, 根?) と handle.mount を足した」)
 3. ~~単独の `mount`、`provideStore` を外し(`<Attach>` は保留)、テストと examples(keyed-list ほか)を移す。~~(済。log.md「単独の mount と provideStore を外した」)
-4. RULES.md、README を書き直す。
+4. ~~RULES.md、README を書き直す。~~(済。log.md「RULES.md 9 章と README を、入口が 1 つの形に書き直した」)
 
 費用:M。
 

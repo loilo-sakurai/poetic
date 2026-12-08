@@ -1,6 +1,6 @@
 # Poetic の書き方
 
-Poetic では、UI の単位 **stanza** を、HTML・CSS・振る舞いを 1 つの TSX にまとめて書く。定義関数が `{ view, style, connect }` を返し、ランタイムがブラウザで**定義ごとに 1 回だけ**テンプレートと CSS に描く。インスタンスはテンプレートを複製して置き、その後は状態を data-* 属性と CSS 変数に書き込むだけである。文書は静的な `index.html` のままで、フォリオ(文書に 1 つのシングルトン。既存の `<body>` を引き継ぐ)が根の直下と `<Attach to>` で、既存のコードがフォリオの `mount()` で、その要素にスタンザを足していく。それ以外の DOM は管理しない。Vite のプラグインは構文を書き換えず、ビルド時の評価もしない(JSX は TypeScript の標準の変換で動く)。
+Poetic では、UI の単位 **stanza** を、HTML・CSS・振る舞いを 1 つの TSX にまとめて書く。定義関数が `{ view, style, connect }` を返し、ランタイムがブラウザで**定義ごとに 1 回だけ**テンプレートと CSS に描く。インスタンスはテンプレートを複製して置き、その後は状態を data-* 属性と CSS 変数に書き込むだけである。文書は静的な `index.html` のままで、入口はフォリオ(文書に 1 つのシングルトン)だけ。フォリオが根の直下と `<Attach to>` で(全体導入。既存の `<body>` を引き継ぐ)、既存のコードがフォリオの `mount()` で(部分導入も同じ)、その要素にスタンザを足していく。それ以外の DOM は管理しない。Vite のプラグインは構文を書き換えず、ビルド時の評価もしない(JSX は TypeScript の標準の変換で動く)。
 
 この文書は、スタンザを書く人のための規則をまとめたもの。ライブラリは `src/`(`import … from "poetic"`)。
 
@@ -530,9 +530,52 @@ connect: ({ use, signal }) => {
   - 行ごとの一時的な状態(記録中かどうかなど)は、そのスタンザの `useState` に持ち、自分の根の要素の `data-*` に束縛する。他から見たければ CSS の `:has()` で読む。チャネルは使わない(チャネルは `:root` に 1 つしか書けない)。
   - 操作に行のキーが要るなら、`id={row.bind.id}` と渡し、子で `props.pick.with(props.bind.id)` と書く。置く側で `pick={actions.pick.with(row.bind.id)}` と引数を束縛してもよい。
 
-## 9. フォリオと mount
+## 9. フォリオ
 
-文書は静的な `index.html` のまま。スタンザは、フォリオ(シングルトン)の根の直下か `<Attach to>`、またはフォリオの `mount()`(`createRoot` の戻り値)で、その要素の中に足す。スタンザは必ずどれか 1 つのフォリオに属する。それ以外の DOM は Poetic の管理の外で、静的な HTML と既存のコードが自由に書いてよい。
+文書は静的な `index.html` のまま。Poetic の入口はフォリオ(文書に 1 つのシングルトン)だけで、スタンザは必ずフォリオに属する。フォリオは、根の直下と `<Attach to>`、または `createRoot` の戻り値の `mount()` で置いた要素の中にスタンザを足す。それ以外の DOM は Poetic の管理の外で、静的な HTML と既存のコードが自由に書いてよい。
+
+部分導入も全体導入も、手順は同じ:フォリオを定義し、`createRoot` で起動し、要るところに `mount` で置く。違うのは `view` を書くかどうかだけ。
+
+```ts
+// 部分導入:置き場所が散っていて、状態は既存のコードが持つ
+export const Editor = folio(() => ({
+  stores: [editorStore.from(app.editorLive, { open: id => app.open(id), save: () => app.save() })],
+  channels: [theme.from(app.themeLive, t => ({ mode: t.mode }))],
+}));
+const editor = createRoot(Editor);
+editor.mount(Toolbar, document.querySelector("#toolbar")!);
+editor.mount(Outline, paneEl);
+
+// 全体導入:view で <body> を引き継ぐ。離れた場所や後からできる要素には、同じく mount で置く
+const app = createRoot(App, document.body);
+app.mount(NoteList, document.querySelector("#notes")!);
+```
+
+| | 部分導入 | 全体導入 |
+|---|---|---|
+| `view` | 書かない | 根は `<body>` か `<html>` 1 つ |
+| 起動 | `createRoot(App)` | `createRoot(App, document.body)` |
+| スタンザを置くところ | `mount` だけ | 根の直下、`<Attach to>`、`mount` |
+| `style` | 書けない(効かせる根がない) | 根を `:scope` で指す |
+| `stores`、`channels`、`connect`、状態 | 書ける | 書ける |
+
+部分導入から全体導入へは、`view` を足して `createRoot` に根を渡すだけ。`useStore` する側も、`mount` で置いた側も変わらない。
+
+### フォリオを定義する:`folio`
+
+- **フォリオ(folio:写本や詩集の 1 葉)は、文書に 1 つのルートスタンザ。**既存の紙面(`<body>`)を引き継ぎ、そこにスタンザを書き足す。
+- **フォリオは `folio(定義関数)` で定義する。**欄と道具はスタンザと同じで、`channels` と `stores` を加えられる。props は受け取らない。
+- **`stanza(…)` と型で分かれる。**`folio(…)` の戻り値(`FolioComponent`)は `createRoot` だけが受け取り、JSX に置くと型エラー。`stanza(…)` の根を `<html>` / `<body>` にすると例外、`channels` / `stores` を書くと型エラー。フォリオは `mount` で置けない(`createRoot` に渡す)。
+- **`channels` は常に `<html>` に書く**(根が `<body>` でも、`view` がなくても)。外の値(`LiveValue`)からも書ける(7 章)。
+
+### 起動と停止:`createRoot`
+
+- **`createRoot(App, 根?)` で起動する。**文書に 1 回だけ(2 回目は例外)。`view` があれば根の要素を渡し、`view` がなければ渡さない。合わなければ例外。根は `view` の根と同じタグ(`<body>` なら `document.body`、`<html>` なら `document.documentElement`)。
+- **戻り値は `{ element, mount, stop }`。**`element` は根(`view` がなければ `null`)。
+- **`stop()` で、フォリオに属するものをまとめて外す。**根の直下と `<Attach>` に足したもの、`mount` で置いたもの、`<html>` に書いたチャネルの値、外の値の購読。止めた後は、もう一度 `createRoot` できる。止めたフォリオの `mount` は例外。
+- **ストアの提供が終わるのも、フォリオの `stop()` のときだけ。**ストアだけを先に終える手段はない。
+
+### 根を引き継ぐ:`view`(全体導入)
 
 ```html
 <!-- index.html -->
@@ -568,30 +611,41 @@ export const App = folio(({ useState }) => {
 });
 ```
 
-- **フォリオ(folio:写本や詩集の 1 葉)は、文書に 1 つのルートスタンザ。**既存の紙面(`<body>`)を引き継ぎ、そこにスタンザを書き足す。
-- **フォリオは `folio(定義関数)` で定義する。**欄と道具はスタンザと同じで、`channels` と `stores` を加えられる。props は受け取らない。`view` の根は `<html>` か `<body>` 1 つで、それ以外は例外。根の要素は作らずに、既存の要素を引き継ぐ。根に属性は書けない(描画エラー)。
-- **`stanza(…)` と型で分かれる。**`folio(…)` の戻り値(`FolioComponent`)は `createRoot` だけが受け取り、JSX に置くと型エラー。`stanza(…)` の根を `<html>` / `<body>` にすると例外、`channels` / `stores` を書くと型エラー。
-- **`createRoot(App, 要素)` で起動する。**文書に 1 回だけ(2 回目は例外)。要素は根と同じタグ(`<body>` なら `document.body`、`<html>` なら `document.documentElement`)。戻り値の `stop()` で、足したもの(`mount` で置いたものも)と、`<html>` に書いたチャネルの値を外す。止めた後は、もう一度 `createRoot` できる。
-- **離れた場所や、後からできる要素には、戻り値の `mount` で置く。**`app.mount(Outline, paneEl, { props })`。置いたスタンザはフォリオに属し、フォリオのストアを読む。`props` と `signal` は下の「既存のコードから置く」を見る。フォリオの `stop()` で一緒に止まる。
-- **置き場所だけのフォリオ(部分導入)。**`view` を書かないフォリオは根を持たず、`createRoot(App)` で起動する(要素を渡すと例外)。`stores`、`channels`、`connect` と状態は書ける。`style` は書けない(効かせる根がない)。スタンザはすべて戻り値の `mount` で置く。後で `view` を足して根を渡せば全体導入になり、`useStore` する側は変わらない。
-
-  ```ts
-  export const Editor = folio(() => ({
-    stores: [editorStore.from(app.editorLive, { open: id => app.open(id), save: () => app.save() })],
-    channels: [theme.from(app.themeLive, t => ({ mode: t.mode }))],
-  }));
-  const editor = createRoot(Editor);
-  editor.mount(Toolbar, document.querySelector("#toolbar")!);
-  editor.mount(Outline, paneEl);
-  ```
-- **`mount` の置き先は、どのスタンザも描いていない要素か、島(Island)の中だけ。**静的な HTML、既存のコードの要素、フォリオの根(末尾に足す)。スタンザが描いた要素(根を含む)の中に置くと例外。
-- **view の根は `createRoot` に渡した要素そのもの。**根の直下に書いた子(要素やスタンザ)は、その要素の末尾に足す。
-- **離れた場所には `<Attach to="CSS セレクタ">` で足す。**to に当たる要素は、根の中にちょうど 1 つ。中身を描いて、その要素の中に足す。
+- **`view` の根は `<html>` か `<body>` 1 つ**で、それ以外は例外。根の要素は作らずに、`createRoot` に渡した要素そのものを引き継ぐ。根に属性は書けない(描画エラー)。`<html>` と `<body>` は、フォリオの根の位置にだけ書ける。
+- **根の直下に書いた子(要素やスタンザ)は、根の末尾に足す。**
+- **離れた場所には `<Attach to="CSS セレクタ">` で足す。**to に当たる要素は、根の中にちょうど 1 つ。中身を描いて、その要素の中に足す。(`<Attach>` を `mount` に寄せるかは保留中。)
 - どちらも中身の持ち主はフォリオで、置いたスタンザにはフォリオの状態と操作を props で渡せる。
 - **管理するのは、根の直下と `<Attach>` に足した中身だけ。**根の中のほかの DOM は読みも書きもせず、開発中の見張りも見ない。`<head>` や、振る舞いのない見出し・説明文は `index.html` に手で書く。
 - **フォリオの `style` は根を `:scope` で指す。**`@scope` の根は `<body>`(または `<html>`)なので、足した中身の外の静的な要素にも効く(子のスタンザの中には効かない)。根が `<body>` なら `body { … }` は描画エラーで、`:scope { … }` と書く。`@keyframes` などの大域の名前は直書きしてよい。
-- **`channels` は常に `<html>` に書く**(根が `<body>` でも)。`stop()` したとき(と、起動に失敗したとき)は、フォリオが書いた名前の属性と CSS 変数を外す(同じ名前の属性がもとからあっても、上書き前の値には戻さない)。ほかの属性は残す。
-- `<html>` と `<body>` は、フォリオの根の位置にだけ書ける。フォリオは `mount` で置けない(`createRoot` に渡す)。
+- `channels` の値は、`stop()` したとき(と、起動に失敗したとき)に外す。フォリオが書いた名前の属性と CSS 変数を外し(同じ名前の属性がもとからあっても、上書き前の値には戻さない)、ほかの属性は残す。
+
+### 置く:`mount`
+
+既存の命令的なコードが持つ要素や、後からできる要素には、`createRoot` の戻り値の `mount` でスタンザを置く。全体を書き直さずに、少しずつ入れるための入口でもある。
+
+```ts
+import { createRoot } from "poetic";
+import { Editor } from "./editor.folio.ts";      // view のないフォリオ(stores と channels だけ)
+import { Outline } from "./outline.stanza.tsx";
+
+const app = createRoot(Editor);
+const outline = app.mount(Outline, document.getElementById("outline")!, {
+  props: {
+    headings: headingStore,          // get と subscribe を持つ値(変わったら描き直す)
+    jump: (id: string) => editor.jump(id),
+    label: "目次",                    // 定数
+  },
+});
+outline.stop();                      // 止めて DOM から外す
+```
+
+- **置いたスタンザはフォリオに属し、フォリオのストアを読む。**フォリオの `stop()` で一緒に止まる。
+- **置き先は、どのスタンザも描いていない要素か、島(`Island`)の中だけ。**静的な HTML、既存のコードの要素、フォリオの根(末尾に足す)。スタンザが描いた要素(根を含む)の中に置くと例外。
+- テンプレートと CSS は定義ごとに 1 回だけ作り、`mount` のたびに複製する。同じスタンザを何か所にも置ける。
+- テンプレートは `view` の木から `createElement` / `createElementNS` で直接作る(HTML の文字列を経ない)。文字列を解析しないので、Trusted Types のポリシーは要らない。CSP の `require-trusted-types-for 'script'` を付けても、ランタイムの描画は止まらない(止まるのは島への書き込みで、これは `setTrustedHTML` で渡す)。SVG と MathML の要素は名前空間付きで作る。
+- `props` には、関数、定数、変わる値(`{ get(), subscribe(listener, { signal }) }`、`StateView` と同じ形)を渡す。変わる値が知らせたら、そのインスタンスを描き直す。型はスタンザの `Props<…>` から決まる。
+- `element` は置いた側(既存のコード)のもの。スタンザはその中に根の要素を足すだけで、外は書かない。開発中の見張りも、スタンザの中だけを見る。
+- `signal` を渡すと、中断したときに外す。`stop()` は何度呼んでもよい。
 
 ### ストア:`createStore` / `stores` / `useStore`
 
@@ -636,7 +690,7 @@ export const StatusBar = stanza(({ useStore, useDerive }) => {
 - **読むのは `useStore(store)`。**`editor.bind.x` は自分の状態と同じように束縛・条件・`.with(…)` の引数に使え、`useEach(editor, …)` / `useDerive(editor, …)` の元にできる。`editor.actions.x` は操作(`.with(…)` も可、子の props にも渡せる)。`connect` では `use(editor)` で `get()` / `subscribe()` / `actions`。
 - **ストアが変わると、`useStore` したスタンザを描き直す。**値の変わらない束縛は DOM を書かない。一覧の行のように数の多いスタンザは `useStore` せず、一覧が `useStore` して行に props で渡す(行は差分で描き直される)。
 - **提供は文書にストアごと 1 つ。**`createRoot` の時点で、フォリオから辿ったスタンザが `useStore` するストアをフォリオが提供していなければ例外。`mount` で置いたスタンザは、置いた時点で提供がなければ例外。
-- **ストアの提供は、フォリオと一緒に終わる。**フォリオの `stop()` で、木の中のスタンザも `mount` で置いたスタンザも、まとめて止まって外れる。ストアだけを先に終える手段はない。
+- **ストアの提供は、フォリオと一緒に終わる**(上の「起動と停止」)。
 
 ```ts
 // 既存のコードが持つ一覧を、ストアとして提供する(フォリオの useState に移さなくてよい)
@@ -649,32 +703,6 @@ export const Legacy = folio(() => ({
 const app = createRoot(Legacy);
 app.mount(Toolbar, document.querySelector("#toolbar")!);   // Toolbar は useStore(itemsStore) で読む
 ```
-
-### 既存のコードから置く:`app.mount`
-
-既存の命令的なコードから、要素 1 つにスタンザを置ける。全体を書き直さずに、少しずつ入れるための入口。置くのは `createRoot` の戻り値の `mount` で、置いたスタンザはそのフォリオに属する(フォリオを書かずに置く入口はない。部分導入では `view` のないフォリオを使う)。
-
-```ts
-import { createRoot } from "poetic";
-import { Editor } from "./editor.folio.ts";      // view のないフォリオ(stores と channels だけ)
-import { Outline } from "./outline.stanza.tsx";
-
-const app = createRoot(Editor);
-const outline = app.mount(Outline, document.getElementById("outline")!, {
-  props: {
-    headings: headingStore,          // get と subscribe を持つ値(変わったら描き直す)
-    jump: (id: string) => editor.jump(id),
-    label: "目次",                    // 定数
-  },
-});
-outline.stop();                      // 止めて DOM から外す
-```
-
-- テンプレートと CSS は定義ごとに 1 回だけ作り、`mount` のたびに複製する。同じスタンザを何か所にも置ける。
-- テンプレートは `view` の木から `createElement` / `createElementNS` で直接作る(HTML の文字列を経ない)。文字列を解析しないので、Trusted Types のポリシーは要らない。CSP の `require-trusted-types-for 'script'` を付けても、ランタイムの描画は止まらない(止まるのは島への書き込みで、これは `setTrustedHTML` で渡す)。SVG と MathML の要素は名前空間付きで作る。
-- `props` には、関数、定数、変わる値(`{ get(), subscribe(listener, { signal }) }`、`StateView` と同じ形)を渡す。変わる値が知らせたら、そのインスタンスを描き直す。型はスタンザの `Props<…>` から決まる。
-- `element` は置いた側(既存のコード)のもの。スタンザはその中に根の要素を足すだけで、外は書かない。開発中の見張りも、スタンザの中だけを見る。
-- `signal` を渡すと、中断したときに外す。`stop()` は何度呼んでもよい。フォリオの `stop()` でも外れる。
 
 ---
 
