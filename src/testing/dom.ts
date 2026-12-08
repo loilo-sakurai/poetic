@@ -31,8 +31,9 @@
  *
  * ## 後片付け(afterEach に自動で登録される。import するだけで効く)
  * runtime.ts はモジュール直下に状態を持つ。公開の API だけで戻すために、次の約束にする。
- * - テストの中で作った mount / createRoot / provideStore の戻り値は、**必ず自前で止めるか track(…) に渡す**。
- *   track は afterEach で作った逆順に止める(mount の stop、RootHandle.stop、provideStore の戻り値のどれも渡せる)。
+ * - テストの中で作った mount / createRoot / provide の戻り値は、**必ず自前で止めるか track(…) に渡す**。
+ *   track は afterEach で作った逆順に止める(mount の stop、RootHandle.stop、provide の戻り値のどれも渡せる)。
+ *   フォリオを書かずに置く mount と、外の値のストアの provide は testing/mount.ts にある(テストごとに view のないフォリオを起動する)。
  *   createRoot はシングルトン(文書に 1 つ)なので、止めないと次のテストの createRoot が「1 回だけ」で落ちる。
  * - 止めた後に、<body> の中身と <html> / <body> の属性(チャネルが書いた data-* と style)を空にする。
  * - 消してはいけないもの:<head> の <template data-stanza-template>(定義の ID とテンプレートのキャッシュと対応している。
@@ -55,7 +56,7 @@
  * ## 小道具
  * - host(): <body> に置く要素(置き場所)を作って返す。mount(S, host()) のように使う。
  * - track(h): 止める手段を登録して h をそのまま返す。`const m = track(mount(S, host()))`、`track(createRoot(App, document.body))`、
- *   `track(provideStore(…))`。
+ *   `track(provide(…))`。
  * - fire(el, type, init?) / click(el): イベントを発火する(bubbles、cancelable)。click は el.click() ではなく MouseEvent を送る。
  * - flush(): マイクロタスクとタイマー 0 を消化する(await flush())。MutationObserver の通知や useTask の完了を待つ。
  * - deferred<T>(): 外から resolve / reject できる Promise。useTask の中身を、テストの好きな時に終わらせる。
@@ -64,7 +65,7 @@
  * - devStats(): 見張りの数。{ violations, renders }(スタンザの ID ごと)。
  * - assertDev(): 開発時の見張りが動いているか確かめる(動いていなければ throw)。import の順序を誤ると DEV が偽で固定され、
  *   見張りは黙る。見張りを使うテストは、最初の mount / createRoot の後でこれを呼ぶ(見張りは最初の mount / createRoot で付く)。
- * - live(initial): { get, subscribe, set } を返す。mount の props や provideStore の状態に渡す LiveValue(set で値を変えて通知する)。
+ * - live(initial): { get, subscribe, set } を返す。mount の props や provide(store.from)の状態に渡す LiveValue(set で値を変えて通知する)。
  * - input(el, value): 入力欄の value を変えてから input イベントを発火する(fire(el, "input") は value を変えない)。
  */
 

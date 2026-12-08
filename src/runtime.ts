@@ -76,15 +76,6 @@ function provide(store: StoreContract, entry: StoreEntry, signal: AbortSignal) {
   }, { once: true });
 }
 
-/**
- * フォリオを書かずに、既存のコードがストアを提供する(導入の初期)。状態は get / subscribe(LiveValue と同じ形)、
- * アクションは契約の名前ごとの関数。後でフォリオの stores 欄に移せば、useStore する側は変わらない。戻り値で提供をやめる
- */
-export function provideStore<S extends object, A extends StoreActions<A>>(store: StoreContract<S, A>, state: LiveValue<S>, actions: A): () => void {
-  const own = new AbortController();
-  provide(store as StoreContract, { get: state.get, subscribe: adoptSubscribe(state) as StoreEntry["subscribe"], actions: Object.freeze({ ...actions }) as StoreEntry["actions"], by: "provideStore", readers: new Set() }, AbortSignal.any([app.signal, own.signal]));
-  return () => own.abort();
-}
 
 /** 定義(ID → 定義)。boot と mount で、出会った順に ID を振る。 */
 const defs = new Map<string, Def>();
@@ -167,11 +158,11 @@ export function createRoot(App: FolioComponent, el?: Element): RootHandle {
   const root = el ?? document.createElement("poetic-folio");
   ensureWatch();
   const rendered = renderFolio(App, defs);
-  // 子孫が useStore するストアを、フォリオ(か、先に provideStore したもの)が提供しているか
+  // 子孫が useStore するストアを、フォリオが提供しているか
   const offered = new Set(def.provides.map(p => p.store));
   for (const d of reachableDefs(def)) {
     for (const store of d.stores) {
-      if (!offered.has(store) && !provided.has(store)) throw new Error(`${d.id}: ストア ${store.name} を使っていますが、フォリオ ${def.id} が提供していません。stores に ${store.name}.from(state, actions) を書きます`);
+      if (!offered.has(store)) throw new Error(`${d.id}: ストア ${store.name} を使っていますが、フォリオ ${def.id} が提供していません。stores に ${store.name}.from(state, actions) を書きます`);
     }
   }
   const targets = rendered.mounts.map(({ target }) => {
@@ -250,7 +241,7 @@ export interface MountOptions<N> {
   signal?: AbortSignal;
 }
 /** mount の第 3 引数。props に必須の欄があれば、options と props を省けない */
-type MountArgs<N> = {} extends N
+export type MountArgs<N> = {} extends N
   ? [options?: MountOptions<N>]
   : [options: MountOptions<N> & { props: MountProps<N> }];
 export interface Mounted {
@@ -264,15 +255,11 @@ export interface Mounted {
 const mountTemplates = new Map<Def, DocumentFragment>();
 
 /**
- * 既存の DOM の要素の中に、スタンザを 1 つ置く。命令的なコードから少しずつ入れるための入口。
+ * フォリオの handle.mount の中身:既存の DOM の要素の中に、スタンザを 1 つ置く。命令的なコードから少しずつ入れるための入口。
  * テンプレートは定義ごとに 1 回だけ作り、置くたびに複製する。props の変わる値(LiveValue)が変わったら描き直す。
+ * フォリオが止まったら一緒に止まる
  */
-export function mount<N>(stanza: StanzaComponent<any, N>, element: Element, ...[options = {}]: MountArgs<N>): Mounted {
-  return place(stanza, element, options);
-}
-
-/** mount と、フォリオの handle.mount の中身。folio を渡すと、そのフォリオが止まったら一緒に止まる */
-function place<N>(stanza: StanzaComponent<any, N>, element: Element, options: MountOptions<N>, folio?: AbortSignal): Mounted {
+function place<N>(stanza: StanzaComponent<any, N>, element: Element, options: MountOptions<N>, folio: AbortSignal): Mounted {
   const def = defOf(stanza, false);
   if (def.kind !== "stanza") throw new Error("mount できるのはスタンザです(フォリオは createRoot に渡します)");
   checkPlacement(def, element);
@@ -288,7 +275,7 @@ function place<N>(stanza: StanzaComponent<any, N>, element: Element, options: Mo
   }
   const root = (template.firstElementChild!.cloneNode(true)) as Element;
   const own = new AbortController();
-  const signal = AbortSignal.any([app.signal, own.signal, ...(folio ? [folio] : []), ...(options.signal ? [options.signal] : [])]);
+  const signal = AbortSignal.any([app.signal, own.signal, folio, ...(options.signal ? [options.signal] : [])]);
   const props = (options.props ?? {}) as Record<string, unknown>;
   if (!def.needs && Object.keys(props).length) throw new Error(`${def.id} は定義関数の引数で props を受け取っていないので、props は渡せません`);
   // もう中断されている signal なら、置かない(abort のリスナーは呼ばれないので、置くと残る)
@@ -449,7 +436,7 @@ function start(def: Def, root: Element, parentSignal: AbortSignal, deps: Record<
   for (const p of def.provides) {
     const by = `フォリオ ${def.id}`;
     if ("live" in p.source) {
-      // 外の値:get はメソッドとして呼び、subscribe は解除関数も中断のときに呼ぶ(provideStore と同じ)
+      // 外の値:get はメソッドとして呼び、subscribe は解除関数も中断のときに呼ぶ
       const live = p.source.live;
       provide(p.store, { get: () => live.get(), subscribe: adoptSubscribe(live) as StoreEntry["subscribe"], actions: p.source.actions as StoreEntry["actions"], by, readers: new Set() }, inst.signal);
       continue;
@@ -469,8 +456,8 @@ function start(def: Def, root: Element, parentSignal: AbortSignal, deps: Record<
     const entry = provided.get(store);
     if (!entry) {
       throw new Error(ended.has(store)
-        ? `${def.id}: ストア ${store.name} が提供されていません。一度提供されましたが、その提供は終わっています(フォリオの stop、provideStore の解除)。提供し直してから、このスタンザを置き直します`
-        : `${def.id}: ストア ${store.name} が提供されていません。フォリオの stores に ${store.name}.from(state, actions) を書くか、provideStore で提供します`);
+        ? `${def.id}: ストア ${store.name} が提供されていません。一度提供されましたが、その提供は終わっています(フォリオの stop)。提供するフォリオを起動し直してから、このスタンザを置き直します`
+        : `${def.id}: ストア ${store.name} が提供されていません。フォリオの stores に ${store.name}.from(state, actions) を書きます`);
     }
     entry.subscribe(() => update(inst), { signal: inst.signal });
     entry.readers.add(inst);

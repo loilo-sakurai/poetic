@@ -1,7 +1,8 @@
 // 型だけの検査(tsc で確かめる。実行時は何もしない)。通ってはいけない書き方に @ts-expect-error を付け、通るべき書き方と並べる。
 // 型の穴を塞いだ型を戻すと、@ts-expect-error が「未使用」になって tsc が落ちる。
 import { test } from "node:test";
-import { html, mount, stanza } from "./index.ts";
+import { html, stanza } from "./index.ts";
+import { mount } from "./testing/mount.ts";
 import type { JSX } from "./jsx-runtime.ts";
 
 type Div = JSX.IntrinsicElements["div"];

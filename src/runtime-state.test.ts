@@ -2,7 +2,8 @@
 import { assertDev, captureErrors, click, devStats, flush, host, input, track } from "./testing/dom.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { mount, stanza, html } from "./index.ts";
+import { stanza, html } from "./index.ts";
+import { mount } from "./testing/mount.ts";
 import type { Props } from "./index.ts";
 import { jsx } from "./jsx-runtime.ts";
 

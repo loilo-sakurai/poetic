@@ -2,7 +2,8 @@
 import { click, fire, host, input, live, track } from "./testing/dom.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Slot, createStore, html, mount, provideStore, stanza, type Props } from "./index.ts";
+import { Slot, createStore, html, stanza, type Props } from "./index.ts";
+import { mount, provide } from "./testing/mount.ts";
 import { jsx } from "./jsx-runtime.ts";
 
 /** 押された回数を数えるボタン */
@@ -255,7 +256,7 @@ test("ストアのアクション(useStore の actions)をイベントに書け�
     ] })) };
   });
   const state = live({ n: 0 });
-  track(provideStore(store, state, {
+  track(provide(store, state, {
     bump: () => state.set({ n: state.get().n + 1 }),
     set: (v: number) => state.set({ n: v }),
   }));
@@ -478,7 +479,7 @@ test("1 つの操作の中で状態を 2 回変えても、イベントから戻
     ] })) };
   });
   const state = live({ n: 0 });
-  track(provideStore(store, state, {
+  track(provide(store, state, {
     twice: () => { state.set({ n: state.get().n + 1 }); state.set({ n: state.get().n + 1 }); },
   }));
   const place = host();

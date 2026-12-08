@@ -2,7 +2,8 @@
 import { assertDev, click, devStats, flush, host, live, track } from "./testing/dom.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { html, mount, stanza, Slot, type Props } from "./index.ts";
+import { html, stanza, Slot, type Props } from "./index.ts";
+import { mount } from "./testing/mount.ts";
 import { jsx } from "./jsx-runtime.ts";
 
 /** 子:数を持ち、+1 で増える。connect の signal を外から見られるようにする */

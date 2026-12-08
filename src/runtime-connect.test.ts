@@ -3,7 +3,8 @@
 import { assertDev, captureErrors, click, devStats, flush, host, input, live, track } from "./testing/dom.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Attach, Island, createChannel, createRoot, folio, html, mount, oneOf, stanza, type Props, type ElementHandle, type InputHandle, type IslandElement, type SelectHandle, type DialogHandle, type TextFieldHandle } from "./index.ts";
+import { Attach, Island, createChannel, folio, html, oneOf, stanza, type Props, type ElementHandle, type InputHandle, type IslandElement, type SelectHandle, type DialogHandle, type TextFieldHandle } from "./index.ts";
+import { createRoot, mount } from "./testing/mount.ts";
 import { jsx } from "./jsx-runtime.ts";
 
 const totalViolations = (): number => Object.values(devStats().violations).reduce((a, b) => a + b, 0);

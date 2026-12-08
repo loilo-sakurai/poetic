@@ -3,7 +3,8 @@
 import { assertDev, captureErrors, click, devStats, flush, host, live, track } from "./testing/dom.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { type StanzaComponent, Attach, Slot, createRoot, createStore, folio, html, mount, provideStore, stanza, type Props } from "./index.ts";
+import { type StanzaComponent, Attach, Slot, createStore, folio, html, stanza, type Props } from "./index.ts";
+import { createRoot, mount, provide } from "./testing/mount.ts";
 import { jsx } from "./jsx-runtime.ts";
 import type { ElementHandle, PlacementProps, PropsHandle } from "./define.ts";
 
@@ -776,7 +777,7 @@ test("一覧の行の focus={row.bind.x} は、後から複製した行では動
 test("ストアから作る一覧(useEach(store, …))が、ストアの状態の変化に追従する", () => {
   const listStore = createStore<{ items: Item[] }, Record<string, never>>("list");
   const state = live({ items: [item("a"), item("b")] });
-  track(provideStore(listStore, state, {}));
+  track(provide(listStore, state, {}));
   const Rows = stanza(({ useStore, useEach }) => {
     const store = useStore(listStore);
     const rows = useEach(store, st => st.items, i => i.id);

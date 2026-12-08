@@ -506,7 +506,7 @@ export interface StanzaTools {
    */
   useTask<A = void, R = void>(fn: (arg: A, context: { signal: AbortSignal }) => Promise<R> | R, options?: TaskOptions<R>): TaskHandle<A>;
   /**
-   * フォリオ(または provideStore)が提供するストアを読む。`editor.bind.x` で束縛し、`editor.actions.save` で操作する。
+   * フォリオが提供するストアを読む。`editor.bind.x` で束縛し、`editor.actions.save` で操作する。
    * 間のスタンザは何も中継しない。ストアが変わると、useStore したスタンザを描き直す
    */
   useStore<S extends object, A extends StoreActions<A>>(store: StoreContract<S, A>): StoreHandle<S, A>;

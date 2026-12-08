@@ -2,7 +2,7 @@
 import { assertDev, captureErrors, click, devStats, flush, host, live, track } from "./testing/dom.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { bool, createChannel, createRoot, createStore, css, folio, html, Island, mount, stanza, type Props } from "./index.ts";
+import { bool, createChannel, createRoot, createStore, css, folio, html, Island, stanza, type Props } from "./index.ts";
 import { jsx } from "./jsx-runtime.ts";
 
 type Doc = { title: string; dirty: boolean };
@@ -119,7 +119,7 @@ test("view のあるフォリオでも handle.mount で置ける。根の直下�
   assert.equal(document.body.lastElementChild, m.element);
 });
 
-test("置き先の検査:スタンザが描いた要素の中は例外、島の中は置ける。単独の mount も同じ", () => {
+test("置き先の検査:スタンザが描いた要素の中は例外、島の中は置ける", () => {
   const { App } = outside();
   const app = track(createRoot(App));
   let island: Element | undefined;
@@ -131,7 +131,6 @@ test("置き先の検査:スタンザが描いた要素の中は例外、島の�
   const drawn = hostMounted.element.querySelector(".drawn")!;
   assert.throws(() => app.mount(Label, drawn, { props: { text: "x" } }), /描いた要素の中です/);
   assert.throws(() => app.mount(Label, hostMounted.element, { props: { text: "x" } }), /描いた要素の中です/);
-  assert.throws(() => track(mount(Label, drawn, { props: { text: "x" } })), /描いた要素の中です/);
   const inIsland = app.mount(Label, island!, { props: { text: "ok" } });
   assert.equal(inIsland.element.parentElement, island);
   // 島の中に置いたスタンザの中には置けない

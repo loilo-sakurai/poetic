@@ -60,7 +60,7 @@ app.mount(NoteList, document.querySelector("#notes")!);
 
 1. ~~`store.from(LiveValue)` を足す。~~(済)
 2. ~~`createRoot(フォリオ, 根?)` と `handle.mount` を足し、置き場所の検査を入れる。~~(済。log.md「createRoot(フォリオ, 根?) と handle.mount を足した」)
-3. 単独の `mount`、`provideStore` を外し(`<Attach>` は保留)、テストと examples(keyed-list ほか)を移す。
+3. ~~単独の `mount`、`provideStore` を外し(`<Attach>` は保留)、テストと examples(keyed-list ほか)を移す。~~(済。log.md「単独の mount と provideStore を外した」)
 4. RULES.md、README を書き直す。
 
 費用:M。

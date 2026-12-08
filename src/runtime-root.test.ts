@@ -2,7 +2,8 @@
 import { assertDev, captureErrors, click, devStats, flush, host, sheetText, track } from "./testing/dom.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Attach, createChannel, createRoot, css, folio, html, oneOf, px, stanza, bool, type Props as PropsHandle } from "./index.ts";
+import { Attach, createChannel, css, folio, html, oneOf, px, stanza, bool, type Props as PropsHandle } from "./index.ts";
+import { createRoot } from "./testing/mount.ts";
 import { jsx } from "./jsx-runtime.ts";
 
 const label = (text: string) => stanza(() => ({ view: html(jsx("p", { class: "label", children: text })) }));

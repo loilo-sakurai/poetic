@@ -2,7 +2,8 @@
 import { assertDev, captureErrors, click, devStats, flush, host, input, live, track } from "./testing/dom.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Attach, createRoot, createStore, folio, html, mount, provideStore, stanza } from "./index.ts";
+import { Attach, createStore, folio, html, stanza } from "./index.ts";
+import { createRoot, mount, provide } from "./testing/mount.ts";
 import { jsx } from "./jsx-runtime.ts";
 
 /** カウンタ:ボタンを押すと数が増え、数は <output> に束縛される */
@@ -132,9 +133,9 @@ const Show = stanza(({ useStore }) => {
   return { view: html(jsx("div", { children: [jsx("output", { children: c.bind.n }), jsx("button", { onClick: c.actions.bump })] })) };
 });
 
-test("provideStore:外の状態を提供し、useStore するスタンザが読み、操作でき、変わると描き直す", () => {
+test("外の値のストア(provide):外の状態を提供し、useStore するスタンザが読み、操作でき、変わると描き直す", () => {
   const state = live({ n: 5 });
-  track(provideStore(counterStore, state, { bump: () => state.set({ n: state.get().n + 1 }) }));
+  track(provide(counterStore, state, { bump: () => state.set({ n: state.get().n + 1 }) }));
   const place = host();
   track(mount(Show, place));
   assert.equal(place.querySelector("output")?.textContent, "5");
@@ -144,7 +145,7 @@ test("provideStore:外の状態を提供し、useStore するスタンザが読�
   assert.equal(place.querySelector("output")?.textContent, "10");
 });
 
-test("provideStore を止めた後は、提供されていない mount が落ちる(提供が戻っている)", () => {
+test("外の値のストア(provide)を止めた後は、提供されていない mount が落ちる(提供が戻っている)", () => {
   assert.throws(() => mount(Show, host()), /提供されていません/);
 });
 

@@ -2,7 +2,8 @@
 import { captureErrors, click, deferred, flush, host, track } from "./testing/dom.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { html, mount, stanza, type Props } from "./index.ts";
+import { html, stanza, type Props } from "./index.ts";
+import { mount } from "./testing/mount.ts";
 import { jsx } from "./jsx-runtime.ts";
 
 type Mode = "replace" | "queue" | "drop";

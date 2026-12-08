@@ -2,7 +2,8 @@
 import { assertDev, captureErrors, click, devStats, flush, host, live, track } from "./testing/dom.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createStore, folio, html, Island, mount, stanza, type LiveValue, type Props } from "./index.ts";
+import { createStore, folio, html, Island, stanza, type LiveValue, type Props } from "./index.ts";
+import { mount } from "./testing/mount.ts";
 import { jsx } from "./jsx-runtime.ts";
 
 /** 状態を持つカウンタ。定義は 1 つで、何か所に置いてもよい */
