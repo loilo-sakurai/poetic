@@ -526,3 +526,48 @@ test("同じスタンザに useState が 2 つあり同じ名前のアクショ�
   click(place.querySelector("button[data-k=b]")!);
   assert.deepEqual([read("a"), read("b")], ["1", "110"]);
 });
+
+/** run の間に委譲のリスナーで起きた例外(投げ直し、window の error、console.error)を、メッセージの文字列で集める */
+function errorsWhile(run: () => void): string[] {
+  const errors: unknown[] = [];
+  const onError = (event: Event) => { errors.push((event as ErrorEvent).error ?? event); event.preventDefault(); };
+  const original = console.error;
+  console.error = (...args: unknown[]) => { errors.push(args[0]); };
+  window.addEventListener("error", onError);
+  try { run(); } catch (error) { errors.push(error); }
+  finally { window.removeEventListener("error", onError); console.error = original; }
+  return errors.map(e => e instanceof Error ? e.message : String(e));
+}
+
+test("onScroll を使っても、ページ本体のスクロール(target が document / window)で例外にならず、操作も呼ばれない", () => {
+  const S = stanza(({ useState }) => {
+    const [state, actions] = useState({ n: 0 }, { hit: st => ({ n: st.n + 1 }) });
+    return { view: html(jsx("div", { children: [
+      jsx("output", { children: state.bind.n }),
+      jsx("div", { "data-k": "pane", onScroll: actions.hit }),
+    ] })) };
+  });
+  const place = host();
+  track(mount(S, place));
+  assert.deepEqual(errorsWhile(() => fire(document, "scroll", { bubbles: false })), []);
+  assert.deepEqual(errorsWhile(() => fire(window, "scroll", { bubbles: false })), []);
+  assert.equal(out(place), "0");
+  fire(place.querySelector("[data-k=pane]")!, "scroll", { bubbles: false });
+  assert.equal(out(place), "1");
+});
+
+test("target が Text ノードや document の泡立つイベント(click)でも、委譲のリスナーは例外にならない", () => {
+  const S = stanza(({ useState }) => {
+    const [state, actions] = useState({ n: 0 }, { hit: st => ({ n: st.n + 1 }) });
+    return { view: html(jsx("div", { children: [
+      jsx("output", { children: state.bind.n }),
+      jsx("button", { onClick: actions.hit, children: "押す" }),
+    ] })) };
+  });
+  const place = host();
+  track(mount(S, place));
+  const text = place.querySelector("button")!.firstChild!;
+  assert.equal(text.nodeType, Node.TEXT_NODE);
+  assert.deepEqual(errorsWhile(() => click(text)), []);
+  assert.deepEqual(errorsWhile(() => fire(document, "click")), []);
+});
