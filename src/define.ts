@@ -762,8 +762,12 @@ function createTools(def: Def) {
     const index = def.eaches.push({ state: from, items, key }) - 1;
     const value = new Binding<object>(def, `r${index}`);
     const bind = value.bind;
+    let mapped = false;
     return {
       map(row: (row: RowHandle<object>) => unknown) {
+        // 1 つの useEach は 1 か所に描く。2 か所に描くと、行の要素(element / ref)がどちらの行か決まらない
+        if (mapped) throw new Error(`${def.id}: 1 つの useEach の map は 1 か所にだけ書きます。同じ一覧を 2 か所に描くときは useEach を 2 つ宣言します`);
+        mapped = true;
         return { kind: "each", owner: def, index, row: row({ value, bind }) };
       },
       [HANDLE]: { kind: "each", owner: def, index },

@@ -982,3 +982,19 @@ todo で残っていた 3 件(open-questions.md の W28〜W30)を決めて実装
   - 他の FW の「任意の要素に、いくつでも」(React の `createRoot`、Vue の `createApp`)に当たるのは `mount`。フォリオは文書の殻。ずれるのは 1 点で、Vue は `provide` がアプリごとだが、Poetic のストアは文書に 1 つ。
   - 方針:いまのまま(文書に 1 つ)。同時の複数フォリオは、使い道が出てから決める。
 - 残りは open-questions.md の W31〜W33。
+
+## 検証と小さい修正をサブエージェントに分け、useEach の二重 map を禁じた
+
+設計の判断が要らず、再現とテストで正否が決まるものを 7 つのサブエージェントに分けた(それぞれ worktree で作業)。結果は develop に取り込んだ。`npm test` は 720 件、失敗 0。
+
+- **onScroll の委譲の例外(156 行目の疑い)は実在した。**委譲のリスナーが `event.target` を Element として辿り、ページ本体の scroll(target が document)で `getAttribute` がなく例外になった。document や window は照合せず、Text ノードは親の要素から辿る。
+- **W6・W22 の型。**`mount` は props に必須の欄があれば props を省けない(`MountArgs`)。`className`、`htmlFor`、`key`、小文字の `on*` は型エラー。型と実行時の範囲のずれが残る:`className` / `htmlFor` は実行時に例外にならず、`ONCLICK` は型を通るが実行時に例外。
+- **W16 購読の解除。**外の `subscribe` が返す解除関数を、中断のときに 1 回だけ呼ぶ(`adoptSubscribe`)。`LiveValue.subscribe` の戻り値は `(() => void) | void`。connect の `use(store).subscribe` にも効く。
+- **W24 RULES.md の事実のずれ。**改名前の import(`Channel`、`Store`)、9 章のフォリオの例、道具と欄の一覧を実装に合わせた。規約そのものに関わる 4 点(書く順序に `useStore` / `useName` がない、4.4 の表、`useState` の箇条の位置、非公開の `renderFolio` / `renderStanza` の案内)は残した。
+- **テストの質。**変異 56 件のうち 17 件が生き残った。振る舞いの差になる 8 件にテストを足した。残りの 9 件は等価か、メモリに残るだけのもの。バグは見つからなかった。全体を流すと `描き直し以外で DOM が変わりました(属性 data-lay-mode)`(ID が null)が 1 回出る。単独では再現せず、原因は分かっていない。
+- **useEach の二重 map。**レビューの指摘は実在した(2 つ目の一覧が空のまま、変化に追従しない)。2 か所を描き直すように直す案もあったが、`element(key)` / `ref` がどちらの行か決まらず、同じ親に 2 つ並べると行を取り合う。**1 つの `useEach` の `map` は 1 か所だけにし、2 か所目は例外にした。**同じ一覧を 2 か所に描くときは `useEach` を 2 つ宣言する。2 つ宣言した形が両方とも変化に追従し、`element` がそれぞれの行を返すことをテストで確かめた。
+- **検証だけのもの。**
+  - W9:外の CSS と詳細度が同じならスタンザが勝つ(スコープの近さ)。id・クラス付きの大域規則と `!important` には負ける。外の CSS を `@layer` に入れればスタンザが勝つ。Chromium で計算値を見た。
+  - Vite 7:peer の `>=8` で入らず、入れても `src/vite.js` が JSX の設定を `oxc` でしか返さないので、build も dev も `React is not defined` で真っ白になる。利用側で `esbuild` の JSX 設定を足すと動く。
+  - Vitest:Vite 8 + Vitest 5 はプラグインだけで動く。Vite 7 + Vitest 3 は上と同じ原因で落ちる。`import.meta.env` は問題ない。
+- 残り(判断待ち):W9 の扱い、Vite 7 を支えるか、W22 の型と実行時のずれ、W16 を connect の `subscribe` にも効かせるか、RULES.md の 4 点。

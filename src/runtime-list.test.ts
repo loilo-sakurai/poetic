@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { type StanzaComponent, Attach, Slot, createRoot, createStore, folio, html, mount, provideStore, stanza, type Props } from "./index.ts";
 import { jsx } from "./jsx-runtime.ts";
-import type { PlacementProps, PropsHandle } from "./define.ts";
+import type { ElementHandle, PlacementProps, PropsHandle } from "./define.ts";
 
 interface Item { id: string; label: string; done: boolean }
 const item = (id: string, label = id.toUpperCase(), done = false): Item => ({ id, label, done });
@@ -798,4 +798,53 @@ test("一覧の描き直しで console.error が出ない(開発時の見張り�
   control.set([item("b"), item("c")]);
   await flush();
   assert.deepEqual(errors.calls, []);
+});
+
+test("1 つの useEach の map を 2 か所に書くと、例外で知らせて useEach を 2 つ宣言するよう案内する", () => {
+  const Twice = stanza(({ useState, useEach }) => {
+    const [state] = useState({ items: [item("a")] }, {});
+    const rows = useEach(state, st => st.items, i => i.id);
+    return { view: html(jsx("div", { children: [
+      jsx("ul", { children: rows.map(row => jsx("li", { children: row.bind.label })) }),
+      jsx("ol", { children: rows.map(row => jsx("li", { children: row.bind.label })) }),
+    ] })) };
+  });
+  assert.throws(() => mount(Twice, host()), /map は 1 か所にだけ書きます.*useEach を 2 つ宣言します/);
+});
+
+test("同じ元とキーで useEach を 2 つ宣言すれば、同じ一覧を 2 か所に描け、どちらも変化に追従し、行の要素はそれぞれの一覧の行を返す", () => {
+  type Handle = ElementHandle | undefined;
+  const control: { set(items: Item[]): void; elements(key: string): [Handle, Handle] } = {
+    set: () => { throw new Error("まだ描かれていません"); },
+    elements: () => { throw new Error("まだ描かれていません"); },
+  };
+  const Two = stanza(({ useState, useEach }) => {
+    const [state, actions] = useState({ items: [item("a"), item("b")] }, { set: (_st, items: Item[]) => ({ items }) });
+    const tabs = useEach(state, st => st.items, i => i.id);
+    const panels = useEach(state, st => st.items, i => i.id);
+    return {
+      view: html(jsx("div", { children: [
+        jsx("ul", { children: tabs.map(row => jsx("li", { children: row.bind.label })) }),
+        jsx("ol", { children: panels.map(row => jsx("li", { children: row.bind.label })) }),
+      ] })),
+      connect: ({ use }) => {
+        const live = use(actions), t = use(tabs), p = use(panels);
+        control.set = items => live.set(items);
+        control.elements = key => [t.element(key), p.element(key)];
+      },
+    };
+  });
+  const m = track(mount(Two, host()));
+  const ul = m.element.querySelector("ul")!, ol = m.element.querySelector("ol")!;
+  assert.deepEqual([texts(ul), texts(ol)], [["A", "B"], ["A", "B"]]);
+  const [ulB, olB] = [lis(ul)[1], lis(ol)[1]];
+  control.set([item("b", "B2"), item("c")]);
+  assert.deepEqual([texts(ul), texts(ol)], [["B2", "C"], ["B2", "C"]]);
+  assert.equal(lis(ul)[0], ulB);
+  assert.equal(lis(ol)[0], olB);
+  const [te, pe] = control.elements("c");
+  // 行の要素の取っ手は、それぞれ自分の一覧の行を指す
+  const [ulC, olC] = [lis(ul)[1]!, lis(ol)[1]!];
+  assert.ok(te!.contains(ulC) && !te!.contains(olC));
+  assert.ok(pe!.contains(olC) && !pe!.contains(ulC));
 });
