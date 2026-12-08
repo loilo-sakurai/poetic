@@ -1,5 +1,6 @@
 // view の木を、描いた結果の木(OutNode)と CSS にする。ブラウザのランタイムが、定義ごとに 1 回だけ呼ぶ(テストは Node から呼ぶ)。
 
+import { eventName, REACT_NAMES } from "./dom-names.ts";
 import { ActionRef, applyTest, argBindings, argPath, Binding, collectDefs, defOf, dig, HANDLE, RefMarker, ROOT_TAGS, type Def, type FolioComponent, type HandleInfo, type Source } from "./define.ts";
 import type { Child, EachNode, ElementNode, PlaceNode, SlotNode, WhenNode } from "./jsx-runtime.ts";
 import { attrText } from "./attr.ts";
@@ -507,11 +508,15 @@ function renderElement(node: ElementNode, owner: Def, ctx: Context, options: { s
       attrs.set("data-ref", value.name);
       continue;
     }
+    // React の名前は、知らない属性として黙って書かれる(className → classname 属性)。型と同じく止める
+    if (Object.hasOwn(REACT_NAMES, name)) throw new Error(`${owner.id}: ${name} は書けません。${REACT_NAMES[name]} と書きます`);
     if (/^on[A-Z]/.test(name)) {
+      const type = eventName(name.slice(2));
+      if (!type) throw new Error(`${owner.id}: ${name} というイベントはありません。on の後ろは DOM のイベント名を語の切れ目で大文字にします(onClick、onKeyDown、onDblClick)`);
       if (!(value instanceof ActionRef)) throw new Error(`${owner.id}: ${name} には Actions のハンドルを渡します`);
       if (value.owner !== owner) throw new Error(`${owner.id}: 別のスタンザの操作です`);
       if (value.arg) for (const b of argBindings(value.arg)) valueOf(b, owner, row);   // 束縛を使える場所かを確かめる
-      events.push(`${name.slice(2).toLowerCase()}:${value.target}${value.arg ? `=${argPath(value.arg)}` : ""}`);
+      events.push(`${type}:${value.target}${value.arg ? `=${argPath(value.arg)}` : ""}`);
       continue;
     }
     if (name === "focus") {

@@ -1053,6 +1053,27 @@ test("イベント名と束縛の属性名:イベントは小文字にして dat
   assert.match(out, /data-bind="data-a%26c%3Ad:[^"]+"/);
 });
 
+test("イベント名は dom-names.ts の EVENTS にあるものだけ。書き間違い、React の名前、語の切れ目の違う書き方は例外", () => {
+  const withEvent = (name: string) => stanza(({ useState }) => {
+    const [, actions] = useState({}, { go: (s: any) => s });
+    return { view: html(jsx("button", { [name]: actions.go })) };
+  });
+  assert.match(place(withEvent("onKeyDown")), /data-on="keydown:/);
+  assert.match(place(withEvent("onFocusIn")), /data-on="focusin:/);
+  for (const bad of ["onClik", "onKeydown", "onDblclick", "onFoo"]) {
+    assert.throws(() => place(withEvent(bad)), new RegExp(`${bad} というイベントはありません`), bad);
+  }
+  assert.throws(() => place(withEvent("onDoubleClick")), /onDoubleClick は書けません。onDblClick と書きます/);
+});
+
+test("React の属性名(className、htmlFor、readOnly、tabIndex など)は例外で、HTML の名前を案内する", () => {
+  for (const [name, html_] of [["className", "class"], ["htmlFor", "for"], ["readOnly", "readonly"], ["tabIndex", "tabindex"]] as const) {
+    assert.throws(() => place(plain(jsx("input", { [name]: "x" }))), new RegExp(`${name} は書けません。${html_} と書きます`), name);
+  }
+  // SVG(要素ごとの一覧がない)でも同じ
+  assert.throws(() => place(plain(jsx("svg", { className: "x" }))), /className は書けません。class と書きます/);
+});
+
 test("attrText:オブジェクトや関数は String() で文字列になる(現状の挙動。render は束縛でない値を先に止める)", () => {
   assert.equal(attrText("p", "title", {}), "[object Object]");
   assert.equal(attrText("p", "title", ["a", "b"]), "a,b");

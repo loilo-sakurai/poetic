@@ -13,7 +13,7 @@ test("JSX の属性:React の名前(className、htmlFor、小文字の on*、key
   // 実行時は呼ばない(型だけ)
   void (() => {
     const actions = { go: null as unknown as Div["onClick"] };
-    const ok: Div = { class: "a", onClick: actions.go, "data-x": "1", "aria-label": "x", id: "a" };
+    const ok: Div = { class: "a", onClick: actions.go, id: "a" };   // data-* / aria-* は JSX でだけ照合されない(jsx-types.check.tsx)
     const okLabel: Label = { for: "a" };
     void ok; void okLabel;
 
