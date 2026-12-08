@@ -65,6 +65,5 @@ export const summary = (state: LibraryState) => ({
 });
 
 export const selection = (state: LibraryState) => {
-  const doc = state.docs.find(d => d.id === state.selected) ?? null;
-  return { doc, none: doc === null };
+  return { doc: state.docs.find(d => d.id === state.selected) ?? null };
 };

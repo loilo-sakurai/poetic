@@ -1179,3 +1179,23 @@ open-questions.md で、作業で解消したのに開いたままだった項�
   - ランタイムの中で束縛を文字列にしている所はなかった(テストの見出しに `String(bad)` を使っていた 1 か所だけ直した)。`JSON.stringify` は `toPrimitive` を呼ばないので影響しない。
 - 真偽値化(`!b`、`b && <X />`、三項)は、オブジェクトの真偽値を変える手段が JavaScript にないので、実行時にも止められない。残りはリント。
 - テストを 1 本足した。`npm test` は 717 件、失敗 0。12 の例を開いてボタンを押し、例外が出ないことを見た。
+
+## 束縛の真偽値化を仕様として受け入れた
+
+> W21 の残り。`!b`、`{b && <X />}`、`b ? <X /> : null` を止めるか。
+
+- **止めない(仕様)。**束縛はオブジェクトなので、TypeScript は「いつも真」と見なし、`b && <X />` の型は `<X />` そのものになる。JSX の子の型から `boolean` を外しても、束縛の誤用には跡が残らない。
+  - 束縛の型を「偽になりうる」ように見せる形を 5 通り試した(`Binding & number`、`Binding | (Binding & false)`、`Binding & (number | object)`、`Binding & (0 | {})`、`Binding | false`)。TypeScript が偽の部分を落とさないのは `Binding | false` だけで、その形では `.is(…)` / `.not()` / `.bind` が型エラーになり使えない。
+  - `!b` の型は `false` になるので、属性の値から `false` と `boolean` を外せば止まる。この案も取らなかった。
+- RULES.md 5 章の禁止(`&&`、三項、`!` を束縛に使わない)を頼りにする。止めたければ型情報つきのリント(typescript-eslint の `strict-boolean-expressions` に当たるもの)を使う。
+
+## 束縛の present(…) を足した
+
+> 問い:`present` で条件付けした子も、props を `Doc | null` で受けるしかない(open-questions.md「条件の中でも型から null が外れない」)。
+
+- React は `{doc && <DocEditor doc={doc} />}` で絞り込むが、Poetic の `view` は 1 回だけ組み立てる束縛の木で、束縛はいつも真なので `&&` は使えない(W21)。Solid の `<Show when>{d => …}</Show>` と同じく、条件と絞り込んだ値を関数の引数でつなぐ形にした。
+- **`binding.present(render)`。**値が `null` / `undefined` でない間だけ、`render` が返した要素かスタンザを置く。`render` には同じ場所を指す束縛を、型だけ `Binding<NonNullable<T>>` にして渡す。`render` は定義のときに 1 回だけ呼ぶ。
+  - 中身は今の `present` 属性と同じ条件の木(要素は `when`、スタンザは置き場所の `when`)。条件の束縛に、比べ方「null / undefined でない」を足した(`test.set`、場所の文字列は `0.doc=?`)。`.is(null)` の厳密な比較とは別。
+  - 誤用は例外:比べた束縛(`is` / `not`)に付ける、関数でないものを渡す、要素かスタンザ 1 つ以外(文字列、配列、Island、null)を返す、`present` 属性を付けた要素を返す。
+- doc-library を移した。`DocEditor` と `Meta` は `doc: model.Doc` で受け、`?.` と `?? ""` が消えた。`selection` の `none` 欄は `cur.bind.doc.is(null)` で書けるので消した。
+- テスト:要素とスタンザの両方で、置く・外す・描き直す・`undefined` でも外す、`0` / `""` / `false` では外さない、誤用(計 7 本)。型の検査を `jsx-types.check.tsx` に足した(null を外していない束縛は `Doc` を受ける子に渡せない)。`npm test` は 723 件、失敗 0。doc-library をブラウザで開き、選ぶ・題名を変えるが動くことを見た。

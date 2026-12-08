@@ -24,16 +24,16 @@ export class Binding<T = unknown> {
   readonly owner: Def;
   readonly source: string;
   readonly key: string | undefined;
-  /** 値をそのまま使わず、比べた結果(真偽値)にする。is(…) と not() が作る */
-  readonly test: { not: boolean; eq?: unknown } | undefined;
-  constructor(owner: Def, source: string, key?: string, test?: { not: boolean; eq?: unknown }) { this.owner = owner; this.source = source; this.key = key; this.test = test; }
+  /** 値をそのまま使わず、比べた結果(真偽値)にする。is(…) と not() が作る。set は「null / undefined でない」(present(…) が作る) */
+  readonly test: BindingTest | undefined;
+  constructor(owner: Def, source: string, key?: string, test?: BindingTest) { this.owner = owner; this.source = source; this.key = key; this.test = test; }
   /**
    * data-bind などに書く場所。比べるときは "!" と "=値" を付ける(値は JSON を URI の形に):
-   * "0.open"、"!0.open"、"r0"(項目全体)、"r0.kind=%22doc%22"
+   * "0.open"、"!0.open"、"r0"(項目全体)、"r0.kind=%22doc%22"、"0.doc=?"(null / undefined でない)
    */
   get path() {
     // undefined は JSON にないので、そのまま "undefined" と書く(parsePath が読み戻す)
-    const eq = this.test && "eq" in this.test ? `=${this.test.eq === undefined ? "undefined" : encodeURIComponent(JSON.stringify(this.test.eq))}` : "";
+    const eq = this.test?.set ? "=?" : this.test && "eq" in this.test ? `=${this.test.eq === undefined ? "undefined" : encodeURIComponent(JSON.stringify(this.test.eq))}` : "";
     const field = this.key === undefined ? "" : `.${this.key}`;
     return `${this.test?.not ? "!" : ""}${this.source}${field}${eq}`;
   }
@@ -59,6 +59,20 @@ export class Binding<T = unknown> {
       get: (_, field) => typeof field === "string" ? new Binding(this.owner, this.source, this.key === undefined ? field : `${this.key}.${field}`) : undefined,
     }) as never;
   }
+  /**
+   * 値が null / undefined でない間だけ、render が返した要素かスタンザを DOM ごと置く。render には、同じ場所を指し、型から null を外した束縛を渡す:
+   * `{cur.bind.doc.present(doc => <DocEditor doc={doc} />)}`。render は定義のときに 1 回だけ呼ぶ
+   */
+  present(render: (value: Binding<NonNullable<T>>) => JSX.Element): JSX.Element {
+    if (this.test) throw new Error(`${this.owner.id}: present(…) は束縛そのものに付けます(比べた束縛 ${this.path} には付けられません)`);
+    if (typeof render !== "function") throw new TypeError(`${this.owner.id}: present には、束縛を受け取って要素かスタンザを返す関数を渡します(doc => <X doc={doc} />)`);
+    const node = render(this as unknown as Binding<NonNullable<T>>) as { kind?: string; when?: unknown; island?: boolean } | null;
+    const condition = new Binding<boolean>(this.owner, this.source, this.key, { not: false, set: true });
+    if (node && node.kind === "place" && node.when === undefined) return { ...node, when: condition } as JSX.Element;
+    if (node && node.kind === "element" && !node.island) return { kind: "when", condition, child: node } as unknown as JSX.Element;
+    if (node && (node.kind === "when" || node.kind === "place")) throw new Error(`${this.owner.id}: present(…) が返す要素に present 属性は付けられません(条件は 1 つにします)`);
+    throw new Error(`${this.owner.id}: present(…) の関数は、要素かスタンザを 1 つ返します(Island、一覧、文字列、配列は返せません)`);
+  }
   /** 真偽を反転する:`hidden={props.bind.active.not()}` */
   not(): Binding<boolean> {
     return new Binding(this.owner, this.source, this.key, { ...this.test, not: !this.test?.not });
@@ -66,10 +80,13 @@ export class Binding<T = unknown> {
 }
 
 /** 束縛の生の値に、is(…) / not() の比較を当てる。 */
-export function applyTest(binding: { test?: { not: boolean; eq?: unknown } }, raw: unknown): unknown {
+/** 束縛の比べ方。eq:値と厳密に等しいか(is)。set:null / undefined でないか(present(…))。not:結果を反転する */
+export type BindingTest = { not: boolean; eq?: unknown; set?: true };
+
+export function applyTest(binding: { test?: BindingTest }, raw: unknown): unknown {
   const test = binding.test;
   if (!test) return raw;
-  const value = "eq" in test ? raw === test.eq : raw;
+  const value = test.set ? raw !== null && raw !== undefined : "eq" in test ? raw === test.eq : raw;
   return test.not ? !value : value;
 }
 
@@ -93,14 +110,14 @@ export function dig(root: unknown, key: string | undefined): unknown {
 }
 
 /** Binding.path を読み戻す(ランタイムが使う)。 */
-export function parsePath(path: string): { source: string; key: string | undefined; test?: { not: boolean; eq?: unknown } } {
+export function parsePath(path: string): { source: string; key: string | undefined; test?: BindingTest } {
   const not = path.startsWith("!");
   let rest = not ? path.slice(1) : path;
-  let test: { not: boolean; eq?: unknown } | undefined = not ? { not } : undefined;
+  let test: BindingTest | undefined = not ? { not } : undefined;
   const at = rest.indexOf("=");
   if (at >= 0) {
     const text = rest.slice(at + 1);
-    test = { not, eq: text === "undefined" ? undefined : JSON.parse(decodeURIComponent(text)) };
+    test = text === "?" ? { not, set: true } : { not, eq: text === "undefined" ? undefined : JSON.parse(decodeURIComponent(text)) };
     rest = rest.slice(0, at);
   }
   const dot = rest.indexOf(".");

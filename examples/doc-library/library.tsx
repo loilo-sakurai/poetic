@@ -84,8 +84,8 @@ export const DocList = stanza(({ useStore, useEach }) => {
 });
 
 /** 文書の付帯情報。受け取った文書(props)から計算する。何段か下でも、親の束縛を渡していける */
-export const Meta = stanza(({ useDerive }, props: Props<{ doc: model.Doc | null }>) => {
-  const view = useDerive(props, d => ({ tags: d.doc?.tags.join(", ") ?? "", star: d.doc?.starred ? "付いている" : "なし" }));
+export const Meta = stanza(({ useDerive }, props: Props<{ doc: model.Doc }>) => {
+  const view = useDerive(props, d => ({ tags: d.doc.tags.join(", "), star: d.doc.starred ? "付いている" : "なし" }));
 
   return {
     view: html(
@@ -104,9 +104,9 @@ export const Meta = stanza(({ useDerive }, props: Props<{ doc: model.Doc | null 
 });
 
 /** 選んだ文書の編集。文書をオブジェクトごと受け取り、題名の変更はストアに送る。選び直したら、入力欄の値を入れ替える(派生の値を購読) */
-export const DocEditor = stanza(({ useRef, useDerive, useStore }, props: Props<{ doc: model.Doc | null }>) => {
+export const DocEditor = stanza(({ useRef, useDerive, useStore }, props: Props<{ doc: model.Doc }>) => {
   const lib = useStore(libraryStore);
-  const current = useDerive(props, d => ({ id: d.doc?.id ?? "", title: d.doc?.title ?? "" }));
+  const current = useDerive(props, d => ({ id: d.doc.id, title: d.doc.title }));
   const input = useRef("input");
 
   return {
@@ -129,20 +129,20 @@ export const DocEditor = stanza(({ useRef, useDerive, useStore }, props: Props<{
       view.subscribe(next => { if (field.value !== next.title) field.value = next.title; }, { signal });
       field.addEventListener("change", () => {
         const { id, title } = view.get();
-        if (id && field.value !== title) use(lib).actions.rename({ id, title: field.value });
+        if (field.value !== title) use(lib).actions.rename({ id, title: field.value });
       }, { signal });
     },
   };
 });
 
-/** 右側。ストアから選んでいる文書を引き、編集のスタンザに渡す */
+/** 右側。ストアから選んでいる文書を引き、選んでいる間だけ編集のスタンザを置いて渡す(present(…) の中では null でない) */
 export const Detail = stanza(({ useStore, useDerive }) => {
   const cur = useDerive(useStore(libraryStore), model.selection);
   return {
     view: html(
       <section class="detail">
-        <p class="empty" present={cur.bind.none}>選んでいません</p>
-        <DocEditor present={cur.bind.none.not()} doc={cur.bind.doc} />
+        <p class="empty" present={cur.bind.doc.is(null)}>選んでいません</p>
+        {cur.bind.doc.present(doc => <DocEditor doc={doc} />)}
       </section>
     ),
     style: css`

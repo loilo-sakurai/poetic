@@ -5,6 +5,7 @@ import { test } from "node:test";
 import { html, stanza, Slot, type Props } from "./index.ts";
 import { mount } from "./testing/mount.ts";
 import { jsx } from "./jsx-runtime.ts";
+import { defOf } from "./define.ts";
 
 /** 子:数を持ち、+1 で増える。connect の signal を外から見られるようにする */
 function makeCounter(log: { signals: AbortSignal[]; connects: number }) {
@@ -683,4 +684,105 @@ test("一覧の行のスタンザに子要素を渡すと、描画エラーに�
     return { view: html(jsx("div", { children: rows.map(() => jsx(Frame, { children: jsx("p", { children: "x" }) })) })) };
   });
   assert.throws(() => mount(Parent, host()), /一覧の行のスタンザに子要素は渡せません/);
+});
+
+// ---- 束縛の present(…):null / undefined でない間だけ置き、null を外した束縛を渡す ----
+
+type Doc = { id: string; title: string };
+
+/** 子:文書を null なしで受け取る */
+const DocView = stanza((_, props: Props<{ doc: Doc }>) => ({
+  view: html(jsx("article", { class: "doc", children: jsx("h2", { children: props.bind.doc.bind.title }) })),
+}));
+
+/** 親:選んでいる文書(null か undefined もありうる)を持ち、present(…) で DocView を置く */
+function makePicker(initial: Doc | null | undefined, mode: "stanza" | "element") {
+  return stanza(({ useState }) => {
+    const [state, actions] = useState({ doc: initial }, {
+      pick: st => ({ doc: { id: "b", title: "選んだ" } }),
+      rename: st => ({ doc: st.doc && { ...st.doc, title: st.doc.title + "!" } }),
+      clear: () => ({ doc: null }),
+      unset: () => ({ doc: undefined }),
+    });
+    return {
+      view: html(jsx("div", { children: [
+        jsx("button", { class: "pick", onClick: actions.pick }),
+        jsx("button", { class: "rename", onClick: actions.rename }),
+        jsx("button", { class: "clear", onClick: actions.clear }),
+        jsx("button", { class: "unset", onClick: actions.unset }),
+        jsx("p", { class: "empty", present: state.bind.doc.is(null), children: "なし" }),
+        mode === "stanza"
+          ? state.bind.doc.present(doc => jsx(DocView, { doc }))
+          : state.bind.doc.present(doc => jsx("section", { class: "doc", children: jsx("h2", { children: doc.bind.title }) })),
+      ] })),
+    };
+  });
+}
+
+for (const mode of ["stanza", "element"] as const) {
+  const label = mode === "stanza" ? "束縛の present(…) でスタンザを置く" : "束縛の present(…) で要素を置く";
+  const title = (place: Element) => place.querySelector(".doc h2")?.textContent;
+
+  test(`${label}:値があれば置き、null / undefined なら DOM にない`, () => {
+    const on = host();
+    track(mount(makePicker({ id: "a", title: "最初" }, mode), on));
+    assert.equal(title(on), "最初");
+    for (const empty of [null, undefined]) {
+      const off = host();
+      track(mount(makePicker(empty, mode), off));
+      assert.equal(off.querySelector(".doc"), null, String(empty));
+    }
+  });
+
+  test(`${label}:値が入ると置かれ、変わると描き直し、null / undefined になると外れる`, () => {
+    const place = host();
+    track(mount(makePicker(null, mode), place));
+    assert.equal(place.querySelector(".empty")?.textContent, "なし");
+    click(place.querySelector(".pick")!);
+    assert.equal(title(place), "選んだ");
+    click(place.querySelector(".rename")!);
+    assert.equal(title(place), "選んだ!");
+    click(place.querySelector(".clear")!);
+    assert.equal(place.querySelector(".doc"), null);
+    click(place.querySelector(".pick")!);
+    assert.equal(title(place), "選んだ");
+    click(place.querySelector(".unset")!);
+    assert.equal(place.querySelector(".doc"), null);
+  });
+}
+
+test("束縛の present(…) は 0、空文字、false では外さない(null / undefined だけを見る)", () => {
+  const Show = stanza(({ useState }) => {
+    const [state, actions] = useState({ v: 0 as number | string | boolean | null }, { str: () => ({ v: "" }), no: () => ({ v: false }), off: () => ({ v: null }) });
+    return { view: html(jsx("div", { children: [
+      jsx("button", { class: "str", onClick: actions.str }), jsx("button", { class: "no", onClick: actions.no }), jsx("button", { class: "off", onClick: actions.off }),
+      state.bind.v.present(() => jsx("i", { class: "shown" })),
+    ] })) };
+  });
+  const place = host();
+  track(mount(Show, place));
+  assert.ok(place.querySelector(".shown"));
+  click(place.querySelector(".str")!);
+  assert.ok(place.querySelector(".shown"));
+  click(place.querySelector(".no")!);
+  assert.ok(place.querySelector(".shown"));
+  click(place.querySelector(".off")!);
+  assert.equal(place.querySelector(".shown"), null);
+});
+
+test("束縛の present(…) の誤用:比べた束縛、要素でもスタンザでもない戻り値、present 属性との重ねがけは例外", () => {
+  let ran = false;
+  defOf(stanza(({ useState }) => {
+    ran = true;
+    const [state] = useState({ doc: null as Doc | null, open: true }, {});
+    assert.throws(() => state.bind.doc.is(null).present(() => jsx("p", {})), /present\(…\) は束縛そのものに付けます/);
+    for (const bad of [() => "text", () => [jsx("p", {})], () => null]) {
+      assert.throws(() => state.bind.doc.present(bad as never), /要素かスタンザを 1 つ返します/);
+    }
+    assert.throws(() => state.bind.doc.present(() => jsx("p", { present: state.bind.open })), /present 属性は付けられません/);
+    assert.throws(() => state.bind.doc.present(() => jsx(DocView, { doc: null as never, present: state.bind.open })), /present 属性は付けられません/);
+    assert.throws(() => state.bind.doc.present("x" as never), /関数を渡します/);
+    return { view: html(jsx("p", {})) };
+  }));
+  assert.equal(ran, true);
 });

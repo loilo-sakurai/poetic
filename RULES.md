@@ -174,6 +174,7 @@ view: html(
 - **条件で出し入れする**:`<ul present={state.bind.open}>…</ul>` と書くと、条件が true の間だけ要素を DOM ごと置く。スタンザにも書ける(`<Panel present={state.bind.open} />`)。DOM ごと出し入れする書き方はこれだけ。
   - 2 つのうち 1 つを置くなら、条件と反転した条件を並べる:`<ImageView present={item.bind.kind.is("image")} />` と `<DocView present={item.bind.kind.is("image").not()} />`。種類が 3 つ以上なら `.is(…)` を並べる。
   - 値は束縛か、`.is(…)` / `.not()` を付けた束縛。真偽値の定数も書ける(`false` なら置かない)。
+  - **値があるときだけ置き、子に null なしで渡すなら、束縛の `.present(…)`**:`{cur.bind.doc.present(doc => <DocEditor doc={doc} />)}`。値が `null` / `undefined` でない間だけ、関数が返した要素かスタンザを置く(`0`、`""`、`false` では外さない)。関数の引数は同じ場所を指す束縛で、型から `null` / `undefined` を外してある。子は `Props<{ doc: Doc }>` で受けられ、`?.` や `??` が要らない。関数は定義のときに 1 回だけ呼ばれる。返せるのは要素かスタンザ 1 つで、`present` 属性とは重ねられない。値がないときの表示は `present={cur.bind.doc.is(null)}` で並べる。
   - **`{state.bind.open && <ul>…</ul>}` や三項演算子で書いてはいけない。**束縛はオブジェクトなので常に真になり、型でも実行時でも止まらずに、いつも置かれる。
   - 外すと、中のスタンザのインスタンスは捨てられる。置き直すと初期状態から。
   - 見せる/隠すだけなら、CSS か `hidden={…}` で書く(DOM と状態が残る)。

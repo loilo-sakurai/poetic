@@ -1,6 +1,6 @@
 // JSX の属性とイベントの型だけの検査(tsc で確かめる。node --test は .tsx を読まないので実行しない)。
 // 通ってはいけない書き方に @ts-expect-error を付ける。型の穴を戻すと「未使用」になって tsc が落ちる。
-import { html, stanza } from "./index.ts";
+import { html, stanza, type Props } from "./index.ts";
 
 export const Checked = stanza(({ useState }) => {
   const [state, actions] = useState({ n: 0, on: false }, { go: st => st });
@@ -46,6 +46,26 @@ export const Checked = stanza(({ useState }) => {
         <p key="a" />
         {/* @ts-expect-error 知らないタグでも React の名前は書けない */}
         <x-custom className="a" />
+      </div>
+    ),
+  };
+});
+
+// 束縛の present(…):関数の引数は型から null / undefined を外した束縛
+type Doc = { id: string; title: string };
+const DocView = stanza((_, props: Props<{ doc: Doc }>) => ({ view: html(<h2>{props.bind.doc.bind.title}</h2>) }));
+
+export const Narrowed = stanza(({ useState }) => {
+  const [state] = useState({ doc: null as Doc | null, maybe: undefined as Doc | undefined }, {});
+  return {
+    view: html(
+      <div>
+        {state.bind.doc.present(doc => <DocView doc={doc} />)}
+        {state.bind.maybe.present(doc => <p title={doc.bind.title} />)}
+        {/* @ts-expect-error null を外していない束縛は、Doc を受け取る子に渡せない */}
+        <DocView doc={state.bind.doc} />
+        {/* @ts-expect-error 関数の外の束縛は null のまま */}
+        {state.bind.doc.present(() => <DocView doc={state.bind.doc} />)}
       </div>
     ),
   };
