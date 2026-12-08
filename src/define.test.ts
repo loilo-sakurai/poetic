@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  ActionRef, applyTest, argBindings, argPath, Attach, Binding, collectDefs, createStore, defOf, dig, folio, html, Island, parsePath, Slot, stanza,
+  ActionRef, applyTest, argBindings, argPath, Binding, collectDefs, createStore, defOf, dig, folio, html, Island, parsePath, Slot, stanza,
   type Def, type PropsHandle, type StanzaComponent, type StanzaTools,
 } from "./define.ts";
 import { createChannel, oneOf } from "./channel.ts";
@@ -13,7 +13,7 @@ import { jsx } from "./jsx-runtime.ts";
 const p = () => html(jsx("p", {}));
 /** 束縛の持ち主になる定義 */
 const owner = (): Def => defOf(stanza(() => ({ view: p() })));
-const doc = (...children: unknown[]) => jsx("body", { children: jsx(Attach, { to: "#app", children }) });
+const doc = (...children: unknown[]) => jsx("body", { children });
 
 // ---- Binding ----
 
@@ -564,12 +564,11 @@ test("defOf:スタンザかフォリオ以外は例外", () => {
   assert.equal(defOf(stanza(() => ({ view: p() }))).kind, "stanza");
 });
 
-test("スタンザの関数そのものは呼べない(JSX に置くための印)。Slot / Island / Attach も同じ", () => {
+test("スタンザの関数そのものは呼べない(JSX に置くための印)。Slot / Island も同じ", () => {
   const S = stanza(() => ({ view: p() }));
   assert.throws(() => (S as unknown as (p: unknown) => unknown)({}), /view の JSX に <X \/> と置きます/);
   assert.throws(() => (Slot as unknown as (p: unknown) => unknown)({}), /Slot は view の中に/);
   assert.throws(() => (Island as unknown as (p: unknown) => unknown)({}), /Island は view の中に/);
-  assert.throws(() => (Attach as unknown as (p: unknown) => unknown)({ to: "#x" }), /Attach はフォリオの根の直下/);
 });
 
 // ---- collectDefs ----
@@ -594,10 +593,10 @@ test("collectDefs:ID は 0 から木を辿る順(深さ優先)で、呼び直し
   assert.equal(defOf(again.C).id, "4");
 });
 
-test("collectDefs:一覧の行・条件・Attach・スロットの子に置いたスタンザも辿る", () => {
+test("collectDefs:根の直下・一覧の行・条件・スロットの子に置いたスタンザも辿る", () => {
   const InRow = stanza(() => ({ view: p() }));
   const InWhen = stanza(() => ({ view: p() }));
-  const InAttach = stanza(() => ({ view: p() }));
+  const InRoot = stanza(() => ({ view: p() }));
   const InSlot = stanza(() => ({ view: p() }));
   const Inside = stanza(() => ({ view: p() }));
   const Panel = stanza(() => ({ view: html(jsx("section", { children: [jsx(Inside, {}), jsx(Slot, {})] })) }));
@@ -605,7 +604,7 @@ test("collectDefs:一覧の行・条件・Attach・スロットの子に置い�
     const [state] = useState({ items: [] as { id: string }[], on: true }, {});
     const rows = useEach(state, st => st.items, i => i.id);
     return { view: html(jsx("body", { children: [
-      jsx(Attach, { to: "#a", children: jsx(InAttach, {}) }),
+      jsx(InRoot, {}),
       jsx("ul", { children: rows.map(() => jsx("li", { children: jsx(InRow, {}) })) }),
       jsx("div", { present: state.bind.on, children: jsx(InWhen, {}) }),
       jsx(Panel, { children: jsx(InSlot, {}) }),
@@ -613,7 +612,7 @@ test("collectDefs:一覧の行・条件・Attach・スロットの子に置い�
   });
   const ids = collectDefs(defOf(App));
   const order = [...ids.values()];
-  assert.deepEqual(order, [defOf(App), defOf(InAttach), defOf(InRow), defOf(InWhen), defOf(Panel), defOf(Inside), defOf(InSlot)]);
+  assert.deepEqual(order, [defOf(App), defOf(InRoot), defOf(InRow), defOf(InWhen), defOf(Panel), defOf(Inside), defOf(InSlot)]);
 });
 
 test("collectDefs:相互に置き合うスタンザでも、無限に辿らず 1 つずつ数える", () => {

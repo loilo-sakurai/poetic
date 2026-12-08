@@ -571,24 +571,6 @@ export interface FolioDefinition extends Omit<StanzaDefinition, "channels" | "st
 /** 置き場所の JSX に書けるスタンザ。`stanza(…)` が返す。N は受け取る props の型(mount の型に使う) */
 export type StanzaComponent<P, N = unknown> = ((props: P) => never) & { readonly [DEF]: Def; readonly __needs?: N };
 
-// ---- 静的な HTML への置き場所 ----
-
-/**
- * フォリオの根(<html> / <body>)の直下に書く置き場所:`<Attach to="#outline"><Outline … /></Attach>`。
- * to の要素(根の中にちょうど 1 つ)の中に、子を描いて足す。根の直下の、Attach でない子は根の末尾に足す。
- * どちらも、足したもの以外の DOM は管理しない
- */
-export const ATTACH = Symbol("poetic.attach");
-export interface AttachProps {
-  /** 置き場所の要素の CSS セレクタ。根の要素の中に 1 つだけあること */
-  to: string;
-  children?: JSX.Element;
-}
-export const Attach = Object.assign(
-  (_props: AttachProps): never => { throw new Error("Attach はフォリオの根の直下に <Attach to=\"…\"> と書きます"); },
-  { [ATTACH]: true as const },
-);
-
 /** フォリオの根に書けるタグ。既存の要素を引き継ぎ、作らない */
 export const ROOT_TAGS = ["html", "body"] as const;
 export type RootTag = typeof ROOT_TAGS[number];
@@ -701,7 +683,6 @@ function walkPlacements(child: unknown, visit: (def: Def) => void): void {
   else if (node.kind === "element") walkPlacements(node.children, visit);
   else if (node.kind === "each") walkPlacements(node.row, visit);
   else if (node.kind === "when") walkPlacements(node.child, visit);
-  else if (node.kind === "attach") walkPlacements(node.children, visit);
 }
 
 // ハンドルが内部に持つ情報
@@ -960,7 +941,7 @@ export function stanza<P = {}>(setup: (tools: StanzaTools, props: PropsHandle<P>
 
 /**
  * フォリオを定義する。view の根は既存の <html> か <body>(作らずに引き継ぐ)で、
- * 直下の子は根の末尾に、<Attach to> の子はその要素に足す。スタンザの欄に加えて channels を書ける。
+ * 直下の子は根の末尾に足す。離れた場所には createRoot の戻り値の mount で置く。スタンザの欄に加えて channels と stores を書ける。
  *
  * ```tsx
  * export const App = folio(({ useState }) => {

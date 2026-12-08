@@ -2,7 +2,7 @@
 import { assertDev, captureErrors, click, devStats, flush, host, sheetText, track } from "./testing/dom.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Attach, createChannel, css, folio, html, oneOf, px, stanza, bool, type Props as PropsHandle } from "./index.ts";
+import { createChannel, css, folio, html, oneOf, px, stanza, bool, type Props as PropsHandle } from "./index.ts";
 import { createRoot } from "./testing/mount.ts";
 import { jsx } from "./jsx-runtime.ts";
 
@@ -14,7 +14,6 @@ const withDiv = (id: string) => {
   return el;
 };
 const body = (...children: unknown[]) => jsx("body", { children });
-const attach = (to: string, ...children: unknown[]) => jsx(Attach, { to, children });
 const folioOf = (...children: unknown[]) => folio(() => ({ view: html(body(...children)) }));
 
 test("根の直下の子は、<body> の末尾に足される", () => {
@@ -27,57 +26,19 @@ test("根の直下の子は、<body> の末尾に足される", () => {
   assert.equal(document.body.querySelector("p")?.textContent, "A");
 });
 
-test("<Attach to> は、当たった要素の中にスタンザを置く。置いたスタンザの外には置かない", () => {
-  const a = withDiv("a");
-  const b = withDiv("b");
-  track(createRoot(folioOf(attach("#a", jsx(label("A"), {})), attach("#b", jsx(label("B"), {}))), document.body));
-  assert.equal(a.textContent, "A");
-  assert.equal(b.textContent, "B");
-  assert.equal(document.querySelectorAll("p.label").length, 2);
-});
-
-test("Attach の中に複数の子を書くと、その順に並ぶ", () => {
-  const a = withDiv("a");
-  track(createRoot(folioOf(attach("#a", jsx(label("1"), {}), jsx(label("2"), {}))), document.body));
-  assert.deepEqual([...a.children].map(c => c.textContent), ["1", "2"]);
-});
-
 test("createRoot は根の要素を新しく作らず、渡した <body> のまま引き継ぐ", () => {
   const root = track(createRoot(folioOf(), document.body));
   assert.equal(root.element, document.body);
   assert.equal(document.querySelectorAll("body").length, 1);
 });
 
-test("<html> を根にするフォリオは document.documentElement で起動でき、Attach で <body> の中に置ける", () => {
+test("<html> を根にするフォリオは document.documentElement で起動でき、mount で <body> の中に置ける", () => {
   const a = withDiv("a");
-  const App = folio(() => ({ view: html(jsx("html", { children: attach("#a", jsx(label("H"), {})) })) }));
+  const App = folio(() => ({ view: html(jsx("html", {})) }));
   const root = track(createRoot(App, document.documentElement));
   assert.equal(root.element, document.documentElement);
+  root.mount(label("H"), a);
   assert.equal(a.textContent, "H");
-});
-
-test("Attach の to が根そのものを指す(body)と、根の末尾に足される", () => {
-  track(createRoot(folioOf(attach("body", jsx(label("R"), {}))), document.body));
-  assert.equal(document.body.lastElementChild?.textContent, "R");
-});
-
-test("Attach の to に当たる要素がないと、例外になる", () => {
-  assert.throws(() => createRoot(folioOf(attach("#nothing", jsx(label("x"), {}))), document.body), /「#nothing」に当たる要素が <body> の中に 0 個/);
-});
-
-test("Attach の to に複数の要素が当たると、例外になる", () => {
-  withDiv("x").className = "dup";
-  withDiv("y").className = "dup";
-  assert.throws(() => createRoot(folioOf(attach(".dup", jsx(label("x"), {}))), document.body), /「\.dup」に当たる要素が <body> の中に 2 個/);
-});
-
-test("Attach の失敗で何も置かれず、そのあとの createRoot は通る", () => {
-  assert.throws(() => createRoot(folioOf(attach("#nothing", jsx(label("x"), {}))), document.body));
-  assert.equal(document.body.hasAttribute("data-stanza"), false);
-  assert.equal(document.querySelectorAll("p.label").length, 0);
-  withDiv("ok");
-  track(createRoot(folioOf(attach("#ok", jsx(label("y"), {}))), document.body));
-  assert.equal(document.querySelector("#ok")?.textContent, "y");
 });
 
 test("根のタグが合わないと例外になり、根は使われない", () => {
@@ -98,7 +59,7 @@ test("createRoot を 2 回呼ぶと、2 回目は例外になり、1 つ目は�
     return { view: html(jsx("div", { children: [jsx("output", { children: state.bind.n }), jsx("button", { onClick: actions.inc })] })) };
   });
   const a = withDiv("a");
-  track(createRoot(folioOf(attach("#a", jsx(Counter, {}))), document.body));
+  track(createRoot(folioOf(), document.body)).mount(Counter, a);
   assert.throws(() => createRoot(folioOf(), document.body), /ルートは文書に 1 つです/);
   assert.equal(document.body.hasAttribute("data-stanza"), true);
   click(a.querySelector("button")!);
@@ -110,7 +71,7 @@ test("stop すると、置いたものが外れ、静的な要素は残り、再
   const fixed = document.createElement("header");
   fixed.textContent = "静的";
   document.body.prepend(fixed);
-  const App = () => folioOf(attach("#a", jsx(label("A"), {})), jsx(label("tail"), {}));
+  const App = () => folioOf(jsx(label("A"), {}), jsx(label("tail"), {}));
   const root = track(createRoot(App(), document.body));
   assert.equal(document.querySelectorAll("p.label").length, 2);
   root.stop();
@@ -156,7 +117,7 @@ test("フォリオが管理しない静的な HTML は、起動しても操作�
   const before = document.body.innerHTML;
   const App = folio(({ useState }) => {
     const [state, actions] = useState({ n: 0 }, { inc: st => ({ n: st.n + 1 }) });
-    return { view: html(body(attach("#a", jsx("button", { onClick: actions.inc, children: state.bind.n })))) };
+    return { view: html(body(jsx("button", { onClick: actions.inc, children: state.bind.n }))) };
   });
   const errors = captureErrors();
   const root = track(createRoot(App, document.body));
@@ -174,7 +135,7 @@ test("フォリオが管理しない静的な HTML は、起動しても操作�
 test("静的な要素を手で書き換えても、開発時の見張りは何も言わない", async () => {
   document.body.innerHTML = `<header id="h">見出し</header><div id="a"></div>`;
   const errors = captureErrors();
-  track(createRoot(folioOf(attach("#a", jsx(label("x"), {}))), document.body));
+  track(createRoot(folioOf(jsx(label("x"), {})), document.body));
   assertDev();
   document.querySelector("#h")!.setAttribute("data-hand", "1");
   document.querySelector("#h")!.textContent = "手書き";
@@ -550,10 +511,11 @@ test("操作で状態が定義域の外になると、例外が報告される(�
 
 // ---- 配置の境界と開発時の見張り ----
 
-test("Attach の置き先に元から子があっても残り、置いたものは末尾に足され、stop で外れるのは置いたものだけ", () => {
+test("mount の置き先に元から子があっても残り、置いたものは末尾に足され、フォリオの stop で外れるのは置いたものだけ", () => {
   const a = withDiv("a");
   a.innerHTML = "<i>前</i>";
-  const root = track(createRoot(folioOf(attach("#a", jsx(label("new"), {}))), document.body));
+  const root = track(createRoot(folioOf(), document.body));
+  root.mount(label("new"), a);
   assert.deepEqual([...a.children].map(c => c.localName), ["i", "p"]);
   root.stop();
   assert.deepEqual([...a.children].map(c => c.localName), ["i"]);
@@ -566,16 +528,6 @@ test("<html> 根のフォリオで、根の直下に書いた子は <html> の�
   assert.equal(document.documentElement.lastElementChild?.textContent, "H");
   root.stop();
   assert.equal(document.querySelectorAll("p.label").length, 0);
-});
-
-test("Attach に置いたスタンザでない素の要素を手で書き換えると、開発時の見張りが報告する", async () => {
-  withDiv("a");
-  const errors = captureErrors();
-  track(createRoot(folioOf(attach("#a", jsx("section", { id: "plain" }))), document.body));
-  assertDev();
-  document.querySelector("#plain")!.setAttribute("data-hand", "1");
-  await flush();
-  assert.ok(errors.calls.length >= 1);
 });
 
 test("根の直下に置いた素の要素を手で書き換えると、開発時の見張りが報告する", async () => {
@@ -599,12 +551,6 @@ test("stop した後は、外れた要素を文書に戻して書き換えても
   assert.equal(errors.calls.length, 0);
 });
 
-test("Attach の to が根の外の要素(<head>、<html>)にだけ当たるときは、0 個の例外になる", () => {
-  assert.throws(() => createRoot(folioOf(attach("head", jsx(label("x"), {}))), document.body), /「head」に当たる要素が <body> の中に 0 個/);
-  assert.throws(() => createRoot(folioOf(attach("html", jsx(label("x"), {}))), document.body), /「html」に当たる要素が <body> の中に 0 個/);
-  track(createRoot(folioOf(), document.body));
-});
-
 test("チャネルが書く <html> の属性を手で書き換えると報告され、チャネル以外の <html> の属性では黙る", async () => {
   const errors = captureErrors();
   track(createRoot(layoutApp(), document.body));
@@ -617,9 +563,9 @@ test("チャネルが書く <html> の属性を手で書き換えると報告さ
   assert.ok(errors.calls.length >= 1);
 });
 
-// ---- 根の直下と <Attach> の直下に、後から置かれる要素(present) ----
+// ---- 根の直下に、後から置かれる要素(present) ----
 
-/** 根の直下か Attach の直下に、present で出し入れする要素・スタンザと、それを開閉するボタンを書いたフォリオ */
+/** 根の直下に、present で出し入れする要素・スタンザと、それを開閉するボタンを書いたフォリオ */
 const lateApp = (wrap: (...children: unknown[]) => unknown) => {
   const Child = stanza(({ useState }) => {
     const [state, actions] = useState({ c: 0 }, { inc: st => ({ c: st.c + 1 }) });
@@ -650,7 +596,6 @@ const lateApp = (wrap: (...children: unknown[]) => unknown) => {
 
 for (const [where, wrap, setup] of [
   ["根の直下", (...children: unknown[]) => children, () => {}],
-  ["<Attach> の直下", (...children: unknown[]) => attach("#late", ...children), () => { withDiv("late"); }],
 ] as const) {
   test(`${where}に present で後から置いた要素は、フォリオのものとして束縛・操作・一覧・子のスタンザが動く`, () => {
     setup();

@@ -3,7 +3,7 @@
 import { assertDev, captureErrors, click, devStats, flush, host, input, live, track } from "./testing/dom.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Attach, Island, createChannel, folio, html, oneOf, stanza, type Props, type ElementHandle, type InputHandle, type IslandElement, type SelectHandle, type DialogHandle, type TextFieldHandle } from "./index.ts";
+import { Island, createChannel, folio, html, oneOf, stanza, type Props, type ElementHandle, type InputHandle, type IslandElement, type SelectHandle, type DialogHandle, type TextFieldHandle } from "./index.ts";
 import { createRoot, mount } from "./testing/mount.ts";
 import { jsx } from "./jsx-runtime.ts";
 
@@ -1318,14 +1318,12 @@ test("行になっている子のスタンザの ref が同じ番号でも、行
 
 const watchChannel = createChannel("cwatch", { mode: oneOf(["a", "b"], { default: "a" }) });
 
-test("見張り(createRoot):<Attach> に置いたスタンザの書き込みは数え、根が置いていない静的な部分への書き込みは数えない", async () => {
+test("見張り(createRoot):根の直下に置いたスタンザの書き込みは数え、根が置いていない静的な部分への書き込みは数えない", async () => {
   captureErrors();
-  const slot = host();
-  slot.id = "slot";
   const untouched = host("main");   // index.html に手で書かれた、ルートが置いたのではない要素
   untouched.textContent = "静的";
   const Rogue = rogue(el => el.setAttribute("data-rogue", "1"));
-  const App = folio(() => ({ view: html(jsx("body", { children: [jsx(Attach, { to: "#slot", children: jsx(Rogue, {}) })] })) }));
+  const App = folio(() => ({ view: html(jsx("body", { children: [jsx("div", { id: "slot", children: jsx(Rogue, {}) })] })) }));
   track(createRoot(App, document.body));
   assertDev();
   await flush();

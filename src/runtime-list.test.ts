@@ -3,7 +3,7 @@
 import { assertDev, captureErrors, click, devStats, flush, host, live, track } from "./testing/dom.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { type StanzaComponent, Attach, Slot, createStore, folio, html, stanza, type Props } from "./index.ts";
+import { type StanzaComponent, Slot, createStore, folio, html, stanza, type Props } from "./index.ts";
 import { createRoot, mount, provide } from "./testing/mount.ts";
 import { jsx } from "./jsx-runtime.ts";
 import type { ElementHandle, PlacementProps, PropsHandle } from "./define.ts";
@@ -37,8 +37,8 @@ const texts = (root: ParentNode) => lis(root).map(li => li.textContent);
 
 test("createRoot でも、初期の行が描かれ、項目の変化に追従する", () => {
   const { List, control } = elementList([item("a"), item("b")]);
-  const App = folio(() => ({ view: html(jsx("body", { children: jsx(Attach, { to: "#app", children: jsx(List, {}) }) })) }));
-  document.body.replaceChildren(Object.assign(document.createElement("div"), { id: "app" }));
+  const App = folio(() => ({ view: html(jsx("body", { children: jsx("div", { id: "app", children: jsx(List, {}) }) })) }));
+  document.body.replaceChildren();
   track(createRoot(App, document.body));
   assert.deepEqual(texts(document), ["A", "B"]);
   const [a] = lis(document);
@@ -49,8 +49,8 @@ test("createRoot でも、初期の行が描かれ、項目の変化に追従す
 
 test("createRoot でも、キーが空文字の行は初期の行がそのまま使い回され、重ねて置かれない", () => {
   const { List, control } = elementList([item(""), item("b")]);
-  const App = folio(() => ({ view: html(jsx("body", { children: jsx(Attach, { to: "#app", children: jsx(List, {}) }) })) }));
-  document.body.replaceChildren(Object.assign(document.createElement("div"), { id: "app" }));
+  const App = folio(() => ({ view: html(jsx("body", { children: jsx("div", { id: "app", children: jsx(List, {}) }) })) }));
+  document.body.replaceChildren();
   track(createRoot(App, document.body));
   assert.deepEqual(lis(document).map(li => li.getAttribute("data-key")), ["", "b"]);
   const [empty] = lis(document);
@@ -62,8 +62,8 @@ test("createRoot でも、キーが空文字の行は初期の行がそのまま
 test("createRoot でも、present で出し入れする要素の中の一覧(file-tree の形)が、開いた後の変化に追従する", () => {
   const files = (names: string[]) => names.map(n => leaf(n, [], "/src"));
   const { Tree, control } = treeApp([leaf("src", files(["a", "b"]))]);
-  const App = folio(() => ({ view: html(jsx("body", { children: jsx(Attach, { to: "#app", children: jsx(Tree, {}) }) })) }));
-  document.body.replaceChildren(Object.assign(document.createElement("div"), { id: "app" }));
+  const App = folio(() => ({ view: html(jsx("body", { children: jsx("div", { id: "app", children: jsx(Tree, {}) }) })) }));
+  document.body.replaceChildren();
   track(createRoot(App, document.body));
   const src = document.querySelector("#app > ul > li")!;
   assert.equal(src.querySelector("ul"), null);
@@ -102,8 +102,8 @@ const shown = (root: ParentNode) => [...root.querySelectorAll("li")].map(li => l
 for (const via of ["mount", "createRoot"] as const) {
   const place = (List: ReturnType<typeof presentRows>["List"]): ParentNode => {
     if (via === "mount") return track(mount(List, host())).element;
-    const App = folio(() => ({ view: html(jsx("body", { children: jsx(Attach, { to: "#app", children: jsx(List, {}) }) })) }));
-    document.body.replaceChildren(Object.assign(document.createElement("div"), { id: "app" }));
+    const App = folio(() => ({ view: html(jsx("body", { children: jsx("div", { id: "app", children: jsx(List, {}) }) })) }));
+    document.body.replaceChildren();
     track(createRoot(App, document.body));
     return document.querySelector("#app")!;
   };

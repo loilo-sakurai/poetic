@@ -1,6 +1,6 @@
 # Poetic の書き方
 
-Poetic では、UI の単位 **stanza** を、HTML・CSS・振る舞いを 1 つの TSX にまとめて書く。定義関数が `{ view, style, connect }` を返し、ランタイムがブラウザで**定義ごとに 1 回だけ**テンプレートと CSS に描く。インスタンスはテンプレートを複製して置き、その後は状態を data-* 属性と CSS 変数に書き込むだけである。文書は静的な `index.html` のままで、入口はフォリオ(文書に 1 つのシングルトン)だけ。フォリオが根の直下と `<Attach to>` で(全体導入。既存の `<body>` を引き継ぐ)、既存のコードがフォリオの `mount()` で(部分導入も同じ)、その要素にスタンザを足していく。それ以外の DOM は管理しない。Vite のプラグインは構文を書き換えず、ビルド時の評価もしない(JSX は TypeScript の標準の変換で動く)。
+Poetic では、UI の単位 **stanza** を、HTML・CSS・振る舞いを 1 つの TSX にまとめて書く。定義関数が `{ view, style, connect }` を返し、ランタイムがブラウザで**定義ごとに 1 回だけ**テンプレートと CSS に描く。インスタンスはテンプレートを複製して置き、その後は状態を data-* 属性と CSS 変数に書き込むだけである。文書は静的な `index.html` のままで、入口はフォリオ(文書に 1 つのシングルトン)だけ。フォリオが根の直下に(全体導入。既存の `<body>` を引き継ぐ)、離れた場所や既存のコードの要素にはフォリオの `mount()` で(部分導入も同じ)、スタンザを足していく。それ以外の DOM は管理しない。Vite のプラグインは構文を書き換えず、ビルド時の評価もしない(JSX は TypeScript の標準の変換で動く)。
 
 この文書は、スタンザを書く人のための規則をまとめたもの。ライブラリは `src/`(`import … from "poetic"`)。
 
@@ -75,7 +75,7 @@ export const ThemeSwitch = stanza(({ useRef }, props: Props<{
 
 - **道具は定義関数の第 1 引数で受け取る**:`useState`、`useRef`、`useEach`、`useDerive`、`useTask`、`useName`、`useStore`。`poetic` からは import できない。`useName` 以外は後から参照する値(ハンドル)を宣言し、`connect` の中で `use(xx)` すると実体になる(`useName` は名前の文字列を返す)。
   - **React のフックではない。**定義のときに 1 回だけ動く宣言で、`const` に代入して使う。`connect` の中で呼ぶと例外になる。
-- **大文字で始まる名前は、スタンザとフォリオだけ**(`export const Sidebar = stanza(…)`、`export const App = folio(…)`)。JSX で `<Sidebar />` と置けるのも大文字の名前だから。契約を作る関数は小文字の `create*`(`createChannel`、`createStore`)、作った契約は小文字の変数(`sidebarChannel`、`editorStore`)に入れる。`poetic` が出す `Island` / `Slot` / `Attach` は JSX の要素として書く部品なので大文字。
+- **大文字で始まる名前は、スタンザとフォリオだけ**(`export const Sidebar = stanza(…)`、`export const App = folio(…)`)。JSX で `<Sidebar />` と置けるのも大文字の名前だから。契約を作る関数は小文字の `create*`(`createChannel`、`createStore`)、作った契約は小文字の変数(`sidebarChannel`、`editorStore`)に入れる。`poetic` が出す `Island` / `Slot` は JSX の要素として書く部品なので大文字。
 - **登録は返す欄で書く**:マークアップは `view`、スタイルは `style`、振る舞いは `connect`、フォリオのチャネルは `channels`、ストアは `stores`。欄は 1 つずつで、何度も呼ぶ登録の関数はない。
 
 ### 4.2 一覧
@@ -532,7 +532,7 @@ connect: ({ use, signal }) => {
 
 ## 9. フォリオ
 
-文書は静的な `index.html` のまま。Poetic の入口はフォリオ(文書に 1 つのシングルトン)だけで、スタンザは必ずフォリオに属する。フォリオは、根の直下と `<Attach to>`、または `createRoot` の戻り値の `mount()` で置いた要素の中にスタンザを足す。それ以外の DOM は Poetic の管理の外で、静的な HTML と既存のコードが自由に書いてよい。
+文書は静的な `index.html` のまま。Poetic の入口はフォリオ(文書に 1 つのシングルトン)だけで、スタンザは必ずフォリオに属する。フォリオは、根の直下と、`createRoot` の戻り値の `mount()` で渡した要素の中にスタンザを足す。それ以外の DOM は Poetic の管理の外で、静的な HTML と既存のコードが自由に書いてよい。
 
 部分導入も全体導入も、手順は同じ:フォリオを定義し、`createRoot` で起動し、要るところに `mount` で置く。違うのは `view` を書くかどうかだけ。
 
@@ -555,7 +555,7 @@ app.mount(NoteList, document.querySelector("#notes")!);
 |---|---|---|
 | `view` | 書かない | 根は `<body>` か `<html>` 1 つ |
 | 起動 | `createRoot(App)` | `createRoot(App, document.body)` |
-| スタンザを置くところ | `mount` だけ | 根の直下、`<Attach to>`、`mount` |
+| スタンザを置くところ | `mount` だけ | 根の直下と `mount` |
 | `style` | 書けない(効かせる根がない) | 根を `:scope` で指す |
 | `stores`、`channels`、`connect`、状態 | 書ける | 書ける |
 
@@ -572,7 +572,7 @@ app.mount(NoteList, document.querySelector("#notes")!);
 
 - **`createRoot(App, 根?)` で起動する。**文書に 1 回だけ(2 回目は例外)。`view` があれば根の要素を渡し、`view` がなければ渡さない。合わなければ例外。根は `view` の根と同じタグ(`<body>` なら `document.body`、`<html>` なら `document.documentElement`)。
 - **戻り値は `{ element, mount, stop }`。**`element` は根(`view` がなければ `null`)。
-- **`stop()` で、フォリオに属するものをまとめて外す。**根の直下と `<Attach>` に足したもの、`mount` で置いたもの、`<html>` に書いたチャネルの値、外の値の購読。止めた後は、もう一度 `createRoot` できる。止めたフォリオの `mount` は例外。
+- **`stop()` で、フォリオに属するものをまとめて外す。**根の直下に足したもの、`mount` で置いたもの、`<html>` に書いたチャネルの値、外の値の購読。止めた後は、もう一度 `createRoot` できる。止めたフォリオの `mount` は例外。
 - **ストアの提供が終わるのも、フォリオの `stop()` のときだけ。**ストアだけを先に終える手段はない。
 
 ### 根を引き継ぐ:`view`(全体導入)
@@ -585,15 +585,17 @@ app.mount(NoteList, document.querySelector("#notes")!);
   <script type="module">
     import { createRoot } from "poetic";
     import { App } from "./app.folio.tsx";
-    createRoot(App, document.body);
+    import { Notes } from "./notes.stanza.tsx";
+    const app = createRoot(App, document.body);
+    app.mount(Notes, document.querySelector("#notes"));   // 離れた場所は mount で置く
   </script>
 </body>
 ```
 
 ```tsx
 // app.folio.tsx
-import { folio, html, css, Attach } from "poetic";
-import { Sidebar, Notes } from "./notes.stanza.tsx";
+import { folio, html, css } from "poetic";
+import { Sidebar } from "./sidebar.stanza.tsx";
 import { sidebar } from "./sidebar.channel.ts";   // createChannel("sidebar", { open: bool({ default: true }) })
 
 export const App = folio(({ useState }) => {
@@ -602,7 +604,6 @@ export const App = folio(({ useState }) => {
     view: html(
       <body>
         <Sidebar open={state.bind.open} toggle={actions.toggle} />   {/* <body> の末尾に足す */}
-        <Attach to="#notes"><Notes /></Attach>                       {/* 離れた場所は Attach */}
       </body>
     ),
     style: css`:scope { margin: 0; }`,
@@ -613,9 +614,9 @@ export const App = folio(({ useState }) => {
 
 - **`view` の根は `<html>` か `<body>` 1 つ**で、それ以外は例外。根の要素は作らずに、`createRoot` に渡した要素そのものを引き継ぐ。根に属性は書けない(描画エラー)。`<html>` と `<body>` は、フォリオの根の位置にだけ書ける。
 - **根の直下に書いた子(要素やスタンザ)は、根の末尾に足す。**
-- **離れた場所には `<Attach to="CSS セレクタ">` で足す。**to に当たる要素は、根の中にちょうど 1 つ。中身を描いて、その要素の中に足す。(`<Attach>` を `mount` に寄せるかは保留中。)
-- どちらも中身の持ち主はフォリオで、置いたスタンザにはフォリオの状態と操作を props で渡せる。
-- **管理するのは、根の直下と `<Attach>` に足した中身だけ。**根の中のほかの DOM は読みも書きもせず、開発中の見張りも見ない。`<head>` や、振る舞いのない見出し・説明文は `index.html` に手で書く。
+- 根の直下に置いたスタンザには、フォリオの状態と操作を props で渡せる。
+- **離れた場所(根の中の既存の要素)には、戻り値の `mount` で置く**(下の「置く:`mount`」)。`mount` で置いたスタンザに、フォリオの `useState` を束縛で渡す手段はない。共有する状態と操作はストアにして、`useStore` で読む。
+- **管理するのは、根の直下に足した中身(と `mount` で置いたスタンザ)だけ。**根の中のほかの DOM は読みも書きもせず、開発中の見張りも見ない。`<head>` や、振る舞いのない見出し・説明文は `index.html` に手で書く。
 - **フォリオの `style` は根を `:scope` で指す。**`@scope` の根は `<body>`(または `<html>`)なので、足した中身の外の静的な要素にも効く(子のスタンザの中には効かない)。根が `<body>` なら `body { … }` は描画エラーで、`:scope { … }` と書く。`@keyframes` などの大域の名前は直書きしてよい。
 - `channels` の値は、`stop()` したとき(と、起動に失敗したとき)に外す。フォリオが書いた名前の属性と CSS 変数を外し(同じ名前の属性がもとからあっても、上書き前の値には戻さない)、ほかの属性は残す。
 

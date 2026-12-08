@@ -1,7 +1,7 @@
 // view の JSX を、静的な木にする。ビルドはこの木から HTML を書き、ブラウザは起動時にこの木から置き場所を辿る(ID を振る)。
 // 構文の書き換えはしない。TS / oxc の標準の JSX 変換(jsxImportSource: "poetic")だけで動く。
 
-import { Attach, Binding, Island, Slot, type ActionRef, type Def, type DEF, type RefMarker, type StanzaComponent } from "./define.ts";
+import { Binding, Island, Slot, type ActionRef, type Def, type DEF, type RefMarker, type StanzaComponent } from "./define.ts";
 
 export const Fragment = Symbol("poetic.fragment");
 
@@ -46,14 +46,7 @@ export interface WhenNode {
   readonly child: ElementNode;
 }
 
-/** フォリオの <Attach to="…">:静的な HTML の要素の中に、子を描いて足す */
-export interface AttachNode {
-  readonly kind: "attach";
-  readonly to: string;
-  readonly children: readonly Child[];
-}
-
-export type Child = string | number | boolean | null | undefined | ElementNode | PlaceNode | EachNode | WhenNode | SlotNode | AttachNode | Binding | readonly Child[];
+export type Child = string | number | boolean | null | undefined | ElementNode | PlaceNode | EachNode | WhenNode | SlotNode | Binding | readonly Child[];
 
 /**
  * present 属性:束縛なら、実行中に出し入れする(要素は WhenNode、スタンザは PlaceNode の when)。
@@ -85,11 +78,6 @@ export function jsx(type: unknown, props: Record<string, unknown>, key?: unknown
   if (type === Island) {
     if (children !== undefined) throw new Error("Island に子要素は書けません。中身は connect で外のライブラリが作ります");
     return applyPresent({ kind: "element", tag: "div", props: rest, children: [], island: true }, present);
-  }
-  if (type === Attach) {
-    if (typeof rest.to !== "string" || !rest.to) throw new TypeError("Attach には to(置き場所の要素の CSS セレクタ)を書きます");
-    if (present !== undefined) throw new Error("Attach に present は付けられません");
-    return { kind: "attach", to: rest.to, children: flatten(children) };
   }
   if (type === Slot) {
     if (children !== undefined) throw new Error("Slot に子要素は書けません。中身は置き場所で渡されます");
@@ -137,7 +125,7 @@ type KnownElements = { [K in keyof HTMLElementTagNameMap]: Attributes<K> };
 
 export declare namespace JSX {
   type Element = Child;
-  type ElementType = string | typeof Island | typeof Slot | typeof Attach | StanzaComponent<any>;
+  type ElementType = string | typeof Island | typeof Slot | StanzaComponent<any>;
   interface IntrinsicElements extends KnownElements {
     [tag: string]: Attributes<string>;
   }

@@ -22,7 +22,9 @@
   <script type="module">
     import { createRoot } from "poetic";
     import { App } from "./app.folio.tsx";
-    createRoot(App, document.body);
+    import { NoteList } from "./note-list.stanza.tsx";
+    const app = createRoot(App, document.body);
+    app.mount(NoteList, document.querySelector("#notes"));
   </script>
 </body>
 </html>

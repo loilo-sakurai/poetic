@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ActionRef, Attach, Binding, collectDefs, css, defOf, html, folio, stanza, createStore, type PropsHandle, type StanzaComponent } from "./define.ts";
+import { ActionRef, Binding, collectDefs, css, defOf, html, folio, stanza, createStore, type PropsHandle, type StanzaComponent } from "./define.ts";
 import { oneOf, createChannel } from "./channel.ts";
 import { jsx, type JSX } from "./jsx-runtime.ts";
 import { renderFolio, renderStanza, toHTML, type Rendered } from "./render.ts";
 
 /** フォリオの根:既存の <body> を引き継ぎ、#app にまとめて置く */
-const doc = (...children: unknown[]) => jsx("body", { children: jsx(Attach, { to: "#app", children }) });
+const doc = (...children: unknown[]) => jsx("body", { children });
 /** 置き場所に描いたマークアップ */
 const markup = (rendered: Rendered) => rendered.mounts.map(m => toHTML(m.nodes)).join("");
 /** スタンザを 1 つ置いたページを描く */
@@ -25,16 +25,13 @@ test("定義関数は { view, style, connect } を返す。ほかの欄や view 
 });
 
 test("folio(…) はフォリオ。根は <html> / <body> で、属性は書けない。stanza(…) の根にはできない", () => {
-  const Folio = folio(() => ({ view: html(jsx("html", { children: jsx(Attach, { to: "#x" }) })) }));
+  const Folio = folio(() => ({ view: html(jsx("html", {})) }));
   assert.equal(defOf(Folio).kind, "folio");
   assert.equal(defOf(folio(() => ({ view: html(jsx("body", {})) }))).kind, "folio");
   assert.equal(renderFolio(folio(() => ({ view: html(jsx("body", {})) }))).mounts.length, 0);
   assert.throws(() => defOf(folio(() => ({ view: html(jsx("body", { class: "x" })) }))), /属性を書けません/);
   assert.throws(() => defOf(folio(() => ({ view: html(jsx("main", {})) }))), /根を <html> か <body> 1 つにします/);
   assert.throws(() => defOf(stanza(() => ({ view: html(jsx("body", {})) }))), /folio\(…\) で定義します/);
-  assert.throws(() => jsx(Attach, { children: [] }), /Attach には to/);
-  const Inner = stanza(() => ({ view: html(jsx("div", { children: jsx(Attach, { to: "#x" }) })) }));
-  assert.throws(() => place(Inner), /Attach はフォリオの根/);
   // <html> / <body> は根の位置だけ。フォリオは置けず、mount もできない
   assert.throws(() => place(stanza(() => ({ view: html(jsx("div", { children: jsx("body", {}) })) }))), /<body> はフォリオの根にだけ/);
   // フォリオは JSX に置けない(関数ではないので、<Folio /> は型エラー。実行時も例外)
@@ -47,19 +44,17 @@ test("folio(…) はフォリオ。根は <html> / <body> で、属性は書け�
   assert.throws(() => renderFolio(stanza(() => ({ view: html(jsx("p", {})) }))), /フォリオではありません/);
 });
 
-test("根の直下の子は根の末尾に、Attach の子はその要素に足す。ルートが持つ要素も置ける", () => {
+test("根の直下の子は、書いた順に根の末尾に足す。ルートが持つ要素も置ける", () => {
   const A = stanza(() => ({ view: html(jsx("aside", {})) }));
   const B = stanza(() => ({ view: html(jsx("nav", {})) }));
   const r = renderFolio(folio(() => ({ view: html(jsx("body", { children: [
     jsx("header", { children: "見出し" }),
-    jsx(Attach, { to: "#side", children: jsx(A, {}) }),
+    jsx(A, {}),
     jsx(B, {}),
-    jsx(Attach, { to: "main", children: jsx("p", { children: "本文" }) }),
+    jsx("p", { children: "本文" }),
   ] })) })));
-  assert.deepEqual(r.mounts.map(m => [m.target, toHTML(m.nodes)]), [
-    ["", '<header>見出し</header><nav data-stanza="2"></nav>'],
-    ["#side", '<aside data-stanza="1"></aside>'],
-    ["main", "<p>本文</p>"],
+  assert.deepEqual(r.mounts.map(m => toHTML(m.nodes)), [
+    '<header>見出し</header><aside data-stanza="1"></aside><nav data-stanza="2"></nav><p>本文</p>',
   ]);
 });
 
@@ -163,7 +158,7 @@ test("根が <body> のフォリオでは body を :scope で指す。<html> が
   const onBody = folio(() => ({ view: html(doc()), style: css`body { margin: 0; }` }));
   assert.throws(() => renderFolio(onBody), /フォリオの根の要素は :scope で指します/);
   assert.match(renderFolio(folio(() => ({ view: html(doc()), style: css`:scope { margin: 0; }` }))).css, /:scope \{ margin: 0; \}/);
-  const onHtml = folio(() => ({ view: html(jsx("html", { children: jsx(Attach, { to: "#app" }) })), style: css`body { margin: 0; }` }));
+  const onHtml = folio(() => ({ view: html(jsx("html", {})), style: css`body { margin: 0; }` }));
   assert.match(renderFolio(onHtml).css, /body \{ margin: 0; \}/);
 });
 

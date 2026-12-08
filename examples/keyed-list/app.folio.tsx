@@ -1,16 +1,9 @@
-import { folio, html, css, Attach } from "poetic";
-import { NoteList } from "./note-list.stanza.tsx";
+import { folio, html, css } from "poetic";
 
-// ページは文書に 1 つ。静的な index.html の #notes に一覧を置く。見出しや説明は index.html のまま
+// ページは文書に 1 つ。<body> を引き継ぎ、文書全体の見た目だけを持つ。一覧は index.html の #notes に mount で置く。見出しや説明は index.html のまま
 export const App = folio(() => {
   return {
-    view: html(
-      <body>
-        <Attach to="#notes">
-          <NoteList />
-        </Attach>
-      </body>
-    ),
+    view: html(<body />),
     style: css`
       main { max-width: 640px; padding: 12px 16px; }
       .log { margin-top: 12px; color: var(--muted); font-size: 13px; }

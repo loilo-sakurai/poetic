@@ -2,7 +2,7 @@
 // render.test.ts / attr.test.ts / channel.test.ts にあるものは重ねない。
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Attach, Island, Slot, css, defOf, folio, html, stanza, type PropsHandle } from "./define.ts";
+import { Island, Slot, css, defOf, folio, html, stanza, type PropsHandle } from "./define.ts";
 import { attrText } from "./attr.ts";
 import { bool, color, createChannel, dimension, fontFamily, image, keyword, num, oneOf, percent, px, text } from "./channel.ts";
 import { Fragment, jsx, jsxs } from "./jsx-runtime.ts";
@@ -10,7 +10,7 @@ import { jsxDEV, Fragment as DevFragment } from "./jsx-dev-runtime.ts";
 import { renderFolio, renderStanza, toHTML, type OutNode } from "./render.ts";
 import { stanza as vitePlugin } from "./vite.js";
 
-const doc = (...children: unknown[]) => jsx("body", { children: jsx(Attach, { to: "#app", children }) });
+const doc = (...children: unknown[]) => jsx("body", { children });
 const markup = (r: ReturnType<typeof renderFolio>) => r.mounts.map(m => toHTML(m.nodes)).join("");
 /** スタンザを 1 つ置いたページを描く */
 const place = (S: unknown) => markup(renderFolio(folio(() => ({ view: html(doc(jsx(S, {}))) }))));
@@ -506,7 +506,7 @@ test("スタンザの CSS:html / body / :root を主語にできない(クラス
 });
 
 test("フォリオの CSS:根が <html> なら html と :root は指せない(body は指せる)。根が <body> なら body も指せない", () => {
-  const onHtml = (style: string) => () => renderFolio(folio(() => ({ view: html(jsx("html", { children: jsx(Attach, { to: "#a" }) })), style: style as never })));
+  const onHtml = (style: string) => () => renderFolio(folio(() => ({ view: html(jsx("html", {})), style: style as never })));
   assert.throws(onHtml("html { margin: 0; }"), /フォリオの根の要素は :scope で指します/);
   assert.throws(onHtml(":root { --x: 1; }"), /:root を指しています/);
   assert.doesNotThrow(onHtml("body { margin: 0; }"));
@@ -886,7 +886,7 @@ test("jsx:Fragment は children を平らな配列にして返す(要素にし�
   assert.equal(typeof Fragment, "symbol");
 });
 
-test("jsx:タグでも関数でもないものは例外。文字列と関数、Island / Attach / Slot だけが通る", () => {
+test("jsx:タグでも関数でもないものは例外。文字列と関数、Island / Slot だけが通る", () => {
   for (const bad of [undefined, null, 0, 1, {}, [], true, Symbol("x")]) {
     assert.throws(() => jsx(bad, {}), /JSX に使えない要素です/, String(bad));
   }
@@ -928,19 +928,11 @@ test("jsx:present の束縛は、要素なら when、スタンザなら place �
   assert.throws(() => jsx(Island, { present: open }), /Island に present は付けられません/);
 });
 
-test("jsx:Island は子を書けず、div の島になる。present は真偽値だけ。Attach と Slot にも規則がある", () => {
+test("jsx:Island は子を書けず、div の島になる。present は真偽値だけ。Slot にも規則がある", () => {
   assert.throws(() => jsx(Island, { children: "x" }), /Island に子要素は書けません/);
   assert.throws(() => jsx(Island, { children: [] }), /Island に子要素は書けません/);
   assert.deepEqual(jsx(Island, { class: "a" }), { kind: "element", tag: "div", props: { class: "a" }, children: [], island: true });
   assert.equal(jsx(Island, { present: false }), null);
-
-  assert.throws(() => jsx(Attach, {}), /Attach には to/);
-  assert.throws(() => jsx(Attach, { to: "" }), /Attach には to/);
-  assert.throws(() => jsx(Attach, { to: 1 }), /Attach には to/);
-  assert.throws(() => jsx(Attach, { to: "#a", present: true }), /Attach に present は付けられません/);
-  assert.throws(() => jsx(Attach, { to: "#a", present: false }), /Attach に present は付けられません/);
-  assert.deepEqual(jsx(Attach, { to: "#a", children: ["x", ["y"]] }), { kind: "attach", to: "#a", children: ["x", "y"] });
-  assert.deepEqual(jsx(Attach, { to: "#a" }), { kind: "attach", to: "#a", children: [] });
 
   assert.throws(() => jsx(Slot, { children: "x" }), /Slot に子要素は書けません/);
   assert.throws(() => jsx(Slot, { present: true }), /Slot に present は付けられません/);
@@ -949,7 +941,6 @@ test("jsx:Island は子を書けず、div の島になる。present は真偽値
   // JSX の外から呼ぶと例外になる、タグ用の関数
   assert.throws(() => (Island as unknown as (p: object) => unknown)({}), /Island は view の中に/);
   assert.throws(() => (Slot as unknown as (p: object) => unknown)({}), /Slot は view の中に/);
-  assert.throws(() => (Attach as unknown as (p: object) => unknown)({}), /Attach/);
 });
 
 // ---------------------------------------------------------------- vite.js

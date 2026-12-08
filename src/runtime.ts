@@ -1,7 +1,7 @@
 /// <reference path="./trusted-types.d.ts" />
 // ブラウザでの実体。静的な index.html に、スタンザを置いて動かす。
-// - createRoot(el, App):文書に 1 つのルート(シングルトン)。既存の <html> / <body> を根として引き継ぎ、<Attach to> にスタンザを置く
-// - mount(X, el, { props }):既存の DOM の要素の中に、スタンザを 1 つ置く(命令的なコードからの入口)
+// - createRoot(App, el?):文書に 1 つのルート(シングルトン)。view があれば既存の <html> / <body> を根として引き継ぎ、根の直下にスタンザを足す
+// - handle.mount(X, el, { props }):フォリオに属するスタンザを、既存の DOM の要素の中に 1 つ置く(離れた場所、後からできる要素)
 // 要素は定義ごとに 1 回だけ createElement で作り(render.ts の toDOM)、インスタンスは cloneNode で複製して置く。HTML は解析しない。
 // その後に書くのは data-bind の属性と、チャネルの属性・CSS 変数だけ。
 // 描き直しは同期:アクションから戻った時点で DOM は新しい状態に揃っている。
@@ -70,7 +70,7 @@ const defs = new Map<string, Def>();
 const app = new AbortController();
 /** createRoot で引き継いだ根の要素(文書に 1 つ) */
 let rootElement: Element | null = null;
-/** ルートが <Attach> に足したノード。ルートの根の中で、見張るのはこの中だけ */
+/** ルートが根の直下に足したノード。ルートの根の中で、見張るのはこの中だけ */
 let rootPlaced: Node[] = [];
 let watching = false;
 
@@ -123,14 +123,14 @@ export interface RootHandle {
    * フォリオの stop で一緒に止まる
    */
   mount<N>(stanza: StanzaComponent<any, N>, element: Element, ...options: MountArgs<N>): Mounted;
-  /** 止めて、置いたスタンザ(根の直下、<Attach>、mount)と、<html> に書いたチャネルの値を外す(根の要素と静的な DOM はそのまま) */
+  /** 止めて、置いたスタンザ(根の直下、mount)と、<html> に書いたチャネルの値を外す(根の要素と静的な DOM はそのまま) */
   stop(): void;
 }
 
 /**
  * ルート(文書に 1 つのシングルトン)を作る。
  * - view のあるフォリオ:el は既存の <html> か <body> で、App の根と同じタグにする。根の要素は作らずに引き継ぎ、
- *   view の根の直下の子を根の末尾に、<Attach to> の子をその要素に足す。それ以外の DOM は管理しない。
+ *   view の根の直下の子を根の末尾に足す。それ以外の DOM は管理しない。
  * - view のないフォリオ(置き場所だけ):el は渡さない。戻り値の mount で、要素ごとにスタンザを置く。
  * どちらも、App のチャネルは <html> に書く。
  */
@@ -152,12 +152,6 @@ export function createRoot(App: FolioComponent, el?: Element): RootHandle {
       if (!offered.has(store)) throw new Error(`${d.id}: ストア ${store.name} を使っていますが、フォリオ ${def.id} が提供していません。stores に ${store.name}.from(state, actions) を書きます`);
     }
   }
-  const targets = rendered.mounts.map(({ target }) => {
-    // 空なら根そのもの(根の直下の子)。to は根の中の要素か、根そのもの(<Attach to="body">)
-    const found = target === "" || root.matches(target) ? [root] : [...root.querySelectorAll(target)];
-    if (found.length !== 1) throw new Error(`${def.id}: Attach の to「${target}」に当たる要素が <${tag}> の中に ${found.length} 個あります(1 つにします)`);
-    return found[0]!;
-  });
   rootElement = root;
   const placed: Node[] = [];
   rootPlaced = placed;
@@ -176,12 +170,12 @@ export function createRoot(App: FolioComponent, el?: Element): RootHandle {
   try {
     install(rendered);
     runtimeWrite(() => {
-      rendered.mounts.forEach(({ nodes }, i) => {
+      for (const { nodes } of rendered.mounts) {
         const fragment = toDOM(nodes);
         listenFor(fragment);
         placed.push(...fragment.childNodes);
-        targets[i]!.append(fragment);
-      });
+        root.append(fragment);
+      }
       root.setAttribute("data-stanza", def.id);
     });
     start(def, root, signal, undefined);
@@ -371,13 +365,13 @@ function ownerElement(el: Element): Element | null {
   return host && placementOwner(host);
 }
 
-/** el が、フォリオが置いたノード(根の直下と <Attach> の中身)の中にあるか。 */
+/** el が、フォリオが置いたノード(根の直下の中身)の中にあるか。 */
 function placedByRoot(el: Element): boolean {
   return rootPlaced.some(node => node === el || node.contains(el));
 }
 
 /**
- * フォリオが根の直下か <Attach> の直下に書いた条件(present)は、テンプレートの隣に、後から要素を置く。
+ * フォリオが根の直下に書いた条件(present)は、テンプレートの隣に、後から要素を置く。
  * その要素もフォリオが置いたノードに数える(持ち主の判定、見張り、stop で外す対象)。
  */
 function adoptPlaced(template: Element, el: Element) {
@@ -390,7 +384,7 @@ function forgetPlaced(el: Element) {
 
 /** スタンザの根の要素を置いた側(親)のスタンザの根の要素。差し込み口の直下なら、中身の持ち主。 */
 function placementOwner(stanzaRoot: Element): Element | null {
-  if (rootElement && rootPlaced.includes(stanzaRoot)) return rootElement;   // 置き先(<Attach to> の要素)が静的でも、置いたのはフォリオ
+  if (rootElement && rootPlaced.includes(stanzaRoot)) return rootElement;   // 根の直下に置いたのはフォリオ
   const parent = stanzaRoot.parentElement;
   if (!parent) return null;
   if (parent.hasAttribute("data-slot")) {
@@ -1228,7 +1222,7 @@ function report(records: MutationRecord[]) {
     if (record.type === "attributes" && record.attributeName === "open" && (target.localName === "dialog" || target.localName === "details")) continue;
     if (record.type === "childList" && [...record.addedNodes, ...record.removedNodes].every(node => node.nodeName === "VITE-ERROR-OVERLAY")) continue;
     // スタンザの外(静的な HTML と、そこを書く既存のコード)は見ない。ルートの根(<html> / <body>)の中で
-    // ルートが持つのは <Attach> に置いたスタンザだけで、静的な部分は見ない。<html> の属性はチャネルが書く
+    // ルートが持つのは根の直下に置いたものだけで、静的な部分は見ない。<html> の属性はチャネルが書く
     if (record.type === "attributes" && target === document.documentElement && target !== rootElement) {
       if (rootElement && channelAttrs.has(record.attributeName!)) report1(rootElement.getAttribute("data-stanza")!, record, target);
       continue;

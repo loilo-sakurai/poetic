@@ -1114,3 +1114,14 @@ todo で残っていた 3 件(open-questions.md の W28〜W30)を決めて実装
 - ランタイムから外したもの:`StoreEntry.readers`、`ended`(「一度提供されましたが…」の文面)、`Instance.unit` と `Unit`(`start` の引数も)、`provide()` の中断の見張りのうち単位を止める部分。中断で `provided` から外す部分は残した(止めた後に `createRoot` し直せるように)。
 - テストは 1 本の期待する文面を、ふつうの「提供されていません」に直した。`npm test` は 727 件、失敗 0。
 - 将来、ストアごとに提供を終える手段(後から読み込む機能が自分のストアを外す、など)を入れるときは、読んでいるスタンザの扱いを決め直す。
+
+## Attach を消して mount に寄せた
+
+> 問い:`<Attach to>` と `handle.mount` の 2 つの置き方を残すか(plan-folio.md の決めたこと 4。保留にしていた)。
+
+- **`<Attach>` を消した。**フォリオの `view` に書けるのは根の直下(根の末尾に足す)だけ。離れた場所には `createRoot` の戻り値の `mount` で置く。
+  - 逆向き(`mount` を消して `<Attach>` を残す)は取らなかった。`view` のないフォリオ(部分導入)が何も置けなくなり、後からできる要素や島の中にも置けない。
+  - 失ったもの:`mount` で置いたスタンザに、フォリオの `useState` を束縛の props で渡すこと。共有する状態はストアにして `useStore` で読む。`view` を読めば置き場所が分かること(置き場所は `createRoot` の呼び出し側に書く)。
+- ランタイムから外したもの:`Attach` と `AttachNode`(`jsx` の分岐、`walkPlacements` の分岐)、`renderFolio` の置き先ごとの組み分け(`Rendered.mounts` の `target`)、`createRoot` の to のセレクタの検査と、置き先ごとに足す処理。根の直下に足したノード(`rootPlaced`)の扱いは残した。
+- examples/keyed-list は、フォリオを `<body />` と `style` だけにし、`index.html` で `app.mount(NoteList, #notes)` するように変えた。
+- テスト:`<Attach to="#app">` で置いていたものは、フォリオが根の直下に描く `<div id="app">` に置き換えた(セレクタの `#app` はそのまま使える。止めると `#app` ごと外れる)。`<Attach>` だけを確かめていたテスト(当たらない・複数当たる・根そのもの・根の外、置き先の元の子、jsx の検査など)は消し、置き先の元の子と `<html>` 根の例は `mount` で書き直した。`npm test` は 716 件、失敗 0。

@@ -2,7 +2,7 @@
 import { assertDev, captureErrors, click, devStats, flush, host, input, live, track } from "./testing/dom.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Attach, createStore, folio, html, stanza } from "./index.ts";
+import { createStore, folio, html, stanza } from "./index.ts";
 import { createRoot, mount, provide } from "./testing/mount.ts";
 import { jsx } from "./jsx-runtime.ts";
 
@@ -42,10 +42,10 @@ test("stop すると DOM から外れ、クリックしても動かない", () =
   assert.equal(place.children.length, 0);
 });
 
-const App = () => folio(() => ({ view: html(jsx("body", { children: jsx(Attach, { to: "#app", children: jsx(Counter, {}) }) })) }));
-const withApp = () => document.body.replaceChildren(Object.assign(document.createElement("div"), { id: "app" }));
+const App = () => folio(() => ({ view: html(jsx("body", { children: jsx("div", { id: "app", children: jsx(Counter, {}) }) })) }));
+const withApp = () => document.body.replaceChildren();
 
-test("createRoot はフォリオの <Attach> にスタンザを置き、stop で外す", () => {
+test("createRoot はフォリオの根の直下にスタンザを置き、stop で外す", () => {
   withApp();
   const root = track(createRoot(App(), document.body));
   assert.equal(document.querySelector("#app output")?.textContent, "0");
@@ -150,11 +150,11 @@ test("外の値のストア(provide)を止めた後は、提供されていな�
 });
 
 // 最後に置く:ここまでに useStore するスタンザの定義が溜まっているので、フォリオは同じストアを提供する
-test("フォリオの stores:createRoot が提供し、<Attach> のスタンザが useStore で読む", () => {
+test("フォリオの stores:createRoot が提供し、根の直下のスタンザが useStore で読む", () => {
   withApp();
   const Store = folio(({ useState }) => {
     const [state, actions] = useState({ n: 7 }, { bump: st => ({ n: st.n + 1 }) });
-    return { view: html(jsx("body", { children: jsx(Attach, { to: "#app", children: jsx(Show, {}) }) })), stores: [counterStore.from(state, actions)] };
+    return { view: html(jsx("body", { children: jsx("div", { id: "app", children: jsx(Show, {}) }) })), stores: [counterStore.from(state, actions)] };
   });
   track(createRoot(Store, document.body));
   assert.equal(document.querySelector("#app output")?.textContent, "7");
@@ -169,7 +169,7 @@ test("createRoot が start の中で失敗しても、次の createRoot が動�
   const provide = (Child: ReturnType<typeof stanza>) => folio(({ useState }) => {
     const [state, actions] = useState({ n: 0 }, { bump: st => ({ n: st.n + 1 }) });
     return {
-      view: html(jsx("body", { children: jsx(Attach, { to: "#app", children: jsx(Child, {}) }) })),
+      view: html(jsx("body", { children: jsx("div", { id: "app", children: jsx(Child, {}) }) })),
       stores: [counterStore.from(state, actions)],
     };
   });

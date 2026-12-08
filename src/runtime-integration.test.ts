@@ -2,12 +2,12 @@
 import { assertDev, captureErrors, click, deferred, devStats, fire, flush, host, live, sheetText, track } from "./testing/dom.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Attach, createChannel, createStore, css, folio, html, oneOf, Slot, stanza, type Props } from "./index.ts";
+import { createChannel, createStore, css, folio, html, oneOf, Slot, stanza, type Props } from "./index.ts";
 import { createRoot, mount, provide } from "./testing/mount.ts";
 import { jsx } from "./jsx-runtime.ts";
 
 /** body に置き場所(#app)を 1 つだけ置く */
-const withApp = () => document.body.replaceChildren(Object.assign(document.createElement("div"), { id: "app" }));
+const withApp = () => document.body.replaceChildren();
 const text = (root: ParentNode, selector: string) => root.querySelector(selector)?.textContent;
 
 /** fn の実行中と後に知らされた例外(throw、window の error、console.error)のメッセージを集める */
@@ -23,20 +23,20 @@ function reported(fn: () => void): string[] {
 
 // ---- フォリオ自身の connect と style ----
 
-test("フォリオの connect は、置いた子(根の直下と Attach)の connect の後に呼ばれる", () => {
+test("フォリオの connect は、置いた子(根の直下と、その要素の中)の connect の後に呼ばれる", () => {
   withApp();
   const order: string[] = [];
   const Child = (name: string) => stanza(() => ({ view: html(jsx("p", { children: name })), connect: () => { order.push(name); } }));
   const Direct = Child("direct");
-  const Attached = Child("attached");
+  const Nested = Child("nested");
   const App = folio(() => ({
-    view: html(jsx("body", { children: [jsx(Direct, {}), jsx(Attach, { to: "#app", children: jsx(Attached, {}) })] })),
+    view: html(jsx("body", { children: [jsx(Direct, {}), jsx("div", { id: "app", children: jsx(Nested, {}) })] })),
     connect: () => { order.push("folio"); },
   }));
   track(createRoot(App, document.body));
   assert.equal(order.length, 3);
   assert.equal(order.at(-1), "folio");
-  assert.deepEqual([...order].sort(), ["attached", "direct", "folio"]);
+  assert.deepEqual([...order].sort(), ["direct", "folio", "nested"]);
 });
 
 test("フォリオの connect で、use(state) が読め、use(ref) が根の直下の要素の取っ手を返す", () => {
@@ -46,7 +46,7 @@ test("フォリオの connect で、use(state) が読め、use(ref) が根の直
     const [state] = useState({ n: 3 }, { inc: st => ({ n: st.n + 1 }) });
     const badge = useRef("span");
     return {
-      view: html(jsx("body", { children: [jsx("span", { ref: badge, class: "badge", children: state.bind.n }), jsx(Attach, { to: "#app", children: jsx("i", {}) })] })),
+      view: html(jsx("body", { children: [jsx("span", { ref: badge, class: "badge", children: state.bind.n }), jsx("div", { id: "app", children: jsx("i", {}) })] })),
       connect: ({ use, unsafeElement }) => {
         const raw = unsafeElement(use(badge));
         seen = { n: use(state).get().n, tag: raw.localName, raw };
@@ -79,7 +79,7 @@ test("フォリオの style は @scope で、根(<body>)の data-stanza を起�
   withApp();
   const before = document.adoptedStyleSheets.length;
   const App = folio(() => ({
-    view: html(jsx("body", { children: jsx(Attach, { to: "#app", children: jsx("i", {}) }) })),
+    view: html(jsx("body", { children: jsx("div", { id: "app", children: jsx("i", {}) }) })),
     style: css`:scope { margin: 0; }`,
   }));
   track(createRoot(App, document.body));
@@ -604,7 +604,7 @@ const Reader = () => stanza(({ useStore }) => {
 const failingApp = () => folio(({ useState }) => {
   const [state, actions] = useState({ n: 1 }, { bump: st => ({ n: st.n + 1 }) });
   return {
-    view: html(jsx("body", { children: jsx(Attach, { to: "#app", children: [jsx(Failing(), {}), jsx(Reader(), {})] }) })),
+    view: html(jsx("body", { children: jsx("div", { id: "app", children: [jsx(Failing(), {}), jsx(Reader(), {})] }) })),
     stores: [failStore.from(state, actions)],
   };
 });
@@ -618,7 +618,7 @@ test("createRoot が失敗したら、置いたノードと body の data-stanza
   withApp();
   try { createRoot(failingApp(), document.body); } catch { /* 失敗することは前のテストで確かめた */ }
   assert.equal(document.body.hasAttribute("data-stanza"), false);
-  assert.equal(document.querySelector("#app")!.children.length, 0);
+  assert.equal(document.querySelector("#app"), null);   // フォリオが根の直下に置いた #app ごと外れる
 });
 
 test("createRoot が失敗したら、フォリオが stores で提供したストアが解放され、同じストアをもう一度提供できる", async () => {
@@ -631,7 +631,7 @@ test("createRoot が失敗したら、フォリオが stores で提供したス�
 test("createRoot が失敗しても、直したフォリオでもう一度 createRoot できる", async () => {
   withApp();
   try { createRoot(failingApp(), document.body); } catch { /* 失敗することは前のテストで確かめた */ }
-  const Ok = folio(() => ({ view: html(jsx("body", { children: jsx(Attach, { to: "#app", children: jsx(Clicker(), {}) }) })) }));
+  const Ok = folio(() => ({ view: html(jsx("body", { children: jsx("div", { id: "app", children: jsx(Clicker(), {}) }) })) }));
   withApp();
   assert.doesNotThrow(() => track(createRoot(Ok, document.body)));
 });
@@ -640,7 +640,7 @@ test("createRoot が失敗しても、直したフォリオでもう一度 creat
 
 test("createRoot は、フォリオから辿ったスタンザが useStore するストアを、フォリオが提供していなければ例外にする", async () => {
   withApp();
-  const App = folio(() => ({ view: html(jsx("body", { children: jsx(Attach, { to: "#app", children: jsx(Reader(), {}) }) })) }));
+  const App = folio(() => ({ view: html(jsx("body", { children: jsx("div", { id: "app", children: jsx(Reader(), {}) }) })) }));
   assert.throws(() => createRoot(App, document.body), /ストア integration-fail を使っていますが、フォリオ .* が提供していません/);
 });
 
@@ -651,7 +651,7 @@ test("mount して止めた useStore のスタンザがあっても、そのス�
   m.stop();
   off();
   withApp();
-  const Unrelated = folio(() => ({ view: html(jsx("body", { children: jsx(Attach, { to: "#app", children: jsx(Clicker(), {}) }) })) }));
+  const Unrelated = folio(() => ({ view: html(jsx("body", { children: jsx("div", { id: "app", children: jsx(Clicker(), {}) }) })) }));
   assert.doesNotThrow(() => track(createRoot(Unrelated, document.body)));
 });
 
@@ -665,7 +665,7 @@ const Shown = () => stanza(({ useStore }) => {
 });
 const sharedApp = (start: number) => folio(({ useState }) => {
   const [state, actions] = useState({ n: start }, { bump: st => ({ n: st.n + 1 }) });
-  return { view: html(jsx("body", { children: jsx(Attach, { to: "#app", children: jsx(Clicker(), {}) }) })), stores: [sharedStore.from(state, actions)] };
+  return { view: html(jsx("body", { children: jsx("div", { id: "app", children: jsx(Clicker(), {}) }) })), stores: [sharedStore.from(state, actions)] };
 });
 
 test("フォリオとスタンザの mount が共存している間は、mount したスタンザがフォリオのストアを読み、操作できる", async () => {
@@ -735,13 +735,13 @@ test("フォリオの木の中でそのフォリオのストアを読むスタ�
   const signals: AbortSignal[] = [];
   const App = folio(({ useState }) => {
     const [state, actions] = useState({ n: 1 }, { bump: st => ({ n: st.n + 1 }) });
-    return { view: html(jsx("body", { children: jsx(Attach, { to: "#app", children: jsx(Watched(signals), {}) }) })), stores: [sharedStore.from(state, actions)] };
+    return { view: html(jsx("body", { children: jsx("div", { id: "app", children: jsx(Watched(signals), {}) }) })), stores: [sharedStore.from(state, actions)] };
   });
   const root = track(createRoot(App, document.body));
   const messages = reported(() => { root.stop(); root.stop(); });
   assert.deepEqual(messages, []);
   assert.equal(signals[0]!.aborted, true);
-  assert.equal(document.querySelector("#app")!.children.length, 0);
+  assert.equal(document.querySelector("#app"), null);   // フォリオが根の直下に置いた #app ごと外れる
   assert.equal(document.body.hasAttribute("data-stanza"), false);
 });
 
@@ -886,7 +886,7 @@ for (const how of ["スタンザに present", "要素に present"] as const) {
       const [shared, sharedActions] = useState({ n: 5 }, { bump: s => s });
       const child = how === "スタンザに present" ? jsx(Inner, { present: st.bind.open }) : jsx("section", { present: st.bind.open, children: jsx(Inner, {}) });
       return {
-        view: html(jsx("body", { children: jsx(Attach, { to: "#app", children: [jsx("button", { class: "open", onClick: actions.open }), child] }) })),
+        view: html(jsx("body", { children: jsx("div", { id: "app", children: [jsx("button", { class: "open", onClick: actions.open }), child] }) })),
         channels: [sharedChannel.from(st, v => ({ mode: v.mode }))],
         stores: [sharedStore.from(shared, sharedActions)],
       };
@@ -897,7 +897,7 @@ for (const how of ["スタンザに present", "要素に present"] as const) {
     const messages = reported(() => click(document.querySelector("#app .open")!));
     assert.deepEqual(messages, []);
     assert.equal(document.body.hasAttribute("data-stanza"), false);
-    assert.equal(document.querySelector("#app")!.children.length, 0);
+    assert.equal(document.querySelector("#app"), null);   // フォリオが根の直下に置いた #app ごと外れる
     assert.equal(document.documentElement.hasAttribute("data-shared-mode"), false);
     await flush();
     assert.deepEqual(devStats().violations, {});
