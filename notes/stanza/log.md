@@ -1136,3 +1136,7 @@ todo で残っていた 3 件(open-questions.md の W28〜W30)を決めて実装
   - Vite 7 以前を起動時に止める:これだけがプラグインにしかない役目だった。失う。Vite 7 以前ではビルドは通り、ブラウザで `React is not defined` になる。README に書き、`peerDependencies` の `vite: ">=8"` は残した。
 - 確かめ方:プラグインを外した設定で keyed-list を `vite build` し、束が Poetic の JSX ランタイムを使い、React を参照しないことを見た。消した後に `npm run build` と開発サーバーで 12 の例を開いた。
 - 消したもの:`src/vite.js`、`src/vite.d.ts`、`exports` の `./vite`、`vite.config.ts` の `plugins`、プラグインのテスト 2 本。
+
+## W32 を閉じた
+
+- W32(提供の終わりで止められた `mount` が、呼び出し側に知らせずに消える)は、もう起きない。提供だけを終える `provideStore` を外し、読んでいる単位を止める W28 の仕組みも消した。提供が終わるのはフォリオの `stop` だけで、それは呼び出し側が自分で呼ぶ。止まった `mount` を知らせる仕組みは足さない。
