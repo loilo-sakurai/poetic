@@ -1137,8 +1137,9 @@ function listenFor(source: Document | DocumentFragment | Element) {
     // 泡立たないイベント(focus、blur、mouseenter など)は、document まで上がってこないので捕獲で受ける
     const capture = NON_BUBBLING.has(type);
     document.addEventListener(type, event => {
-      // target が Element でないとき(ページ本体の scroll の document、Text ノードなど)は照合しない
-      for (let el = event.target instanceof Element ? event.target : null; el; el = el.parentElement) {
+      // Text ノードは親の要素から辿る。document や window(ページ本体の scroll など)は照合しない
+      const target = event.target;
+      for (let el = target instanceof Element ? target : target instanceof Node ? target.parentElement : null; el; el = el.parentElement) {
         const entry = el.getAttribute("data-on")?.split(" ").find(e => e.startsWith(type + ":"));
         if (!entry) continue;
         const owner = ownerElement(el);

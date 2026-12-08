@@ -556,7 +556,7 @@ test("onScroll を使っても、ページ本体のスクロール(target が do
   assert.equal(out(place), "1");
 });
 
-test("target が Text ノードや document の泡立つイベント(click)でも、委譲のリスナーは例外にならない", () => {
+test("target が Text ノードの click は親の要素の操作を呼び、document の click は例外にならない", () => {
   const S = stanza(({ useState }) => {
     const [state, actions] = useState({ n: 0 }, { hit: st => ({ n: st.n + 1 }) });
     return { view: html(jsx("div", { children: [
@@ -569,7 +569,9 @@ test("target が Text ノードや document の泡立つイベント(click)で�
   const text = place.querySelector("button")!.firstChild!;
   assert.equal(text.nodeType, Node.TEXT_NODE);
   assert.deepEqual(errorsWhile(() => click(text)), []);
+  assert.equal(out(place), "1");
   assert.deepEqual(errorsWhile(() => fire(document, "click")), []);
+  assert.equal(out(place), "1");
 });
 
 test("一覧の行のスタンザにしか無い種類のイベントにも、委譲が付く(行のスタンザの auxclick が届く)", () => {
