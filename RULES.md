@@ -204,11 +204,18 @@ lines.ref(id, main)?.focus();   // 新しい行はもうある
 
 ## 6. CSS(`style`)
 
-スタンザの `style` は、ランタイムが `@scope` で包む。**自分の領域にだけ効き、子のスタンザの中身には効かない。**
+スタンザの `style` は、ランタイムが `@scope` で包み、カスケードレイヤー `poetic` に入れる。**自分の領域にだけ効き、子のスタンザの中身には効かない。**
 
 ```css
-@scope ([data-stanza="<このスタンザの ID>"]) to (:scope [data-stanza] > *, :scope [data-slot] > *) { /* 書いた CSS */ }
+@layer poetic {
+  @scope ([data-stanza="<このスタンザの ID>"]) to (:scope [data-stanza] > *, :scope [data-slot] > *) { /* 書いた CSS */ }
+}
 ```
+
+- **スタンザの CSS は既定の見た目で、導入先の CSS が上書きできる。**レイヤーの外にある導入先の CSS(Tailwind v3、既存アプリの CSS)は、詳細度に関係なくスタンザに勝つ。`@scope` はスタンザの CSS を外へ漏らさないだけで、外の CSS が中に効くのは止めない。
+  - 導入先のリセット(`button { padding: 0 }` など)も勝つ。スタンザの見た目を残したいリセットは、`poetic` より前のレイヤーに入れる(`@layer base, poetic;` と宣言してから `@layer base { … }`。`examples/shared.css`)。
+  - ランタイムはレイヤーの順序を宣言しない。スタンザのシートは文書のシートより後ろに並ぶので、導入先が宣言したレイヤーには、何もしなければスタンザが勝つ。Tailwind v4 は、宣言に `poetic` を書いて、preflight には勝ち、ユーティリティには負ける位置に置く:`@layer theme, base, poetic, components, utilities;` を `@import "tailwindcss";` の前に書く。
+  - スタンザの CSS に `!important` を書かない。レイヤーの中の `!important` は順序が反転し、導入先から上書きできなくなる。
 
 - **根の要素は `:scope` で指す。**スコープの中のセレクタは根の子孫にしか一致しないので、根の要素のクラス(`.sidebar { … }`)では指せない(描画エラー)。`:scope { … }` か `&.sidebar { … }` と書く。
 - **自分の中の要素は、そのままクラスやタグで指す**(`.resizer`、`ul`)。クラス名は他のスタンザと衝突しない。

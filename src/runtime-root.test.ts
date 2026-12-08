@@ -1,5 +1,5 @@
 // createRoot とフォリオ(RULES.md 6 章・9 章)。testing/dom.ts を最初に import する
-import { assertDev, captureErrors, click, devStats, flush, host, track } from "./testing/dom.ts";
+import { assertDev, captureErrors, click, devStats, flush, host, sheetText, track } from "./testing/dom.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Attach, createChannel, createRoot, css, folio, html, oneOf, px, stanza, bool, type Props as PropsHandle } from "./index.ts";
@@ -401,9 +401,21 @@ test("フォリオとスタンザの CSS が、文書の adoptedStyleSheets に�
   const before = document.adoptedStyleSheets.length;
   track(createRoot(document.body, App));
   assert.equal(document.adoptedStyleSheets.length, before + 2);
-  const text = document.adoptedStyleSheets.slice(before).map(s => [...s.cssRules].map(r => r.cssText).join("")).join("");
+  const text = document.adoptedStyleSheets.slice(before).map(sheetText).join("");
   assert.match(text, /margin: 0/);
   assert.match(text, /color: red/);
+});
+
+test("スタンザとフォリオの CSS はレイヤー poetic に入り、ランタイムはレイヤーの順序を宣言しない(<head> に <style> を置かない)", () => {
+  const S = stanza(() => ({ view: html(jsx("p", {})), style: css`:scope { color: red; }` }));
+  const App = folio(() => ({ view: html(body(jsx(S, {}))), style: css`:scope { margin: 0; }` }));
+  const before = document.adoptedStyleSheets.length;
+  const styles = document.head.querySelectorAll("style").length;
+  track(createRoot(document.body, App));
+  const added = document.adoptedStyleSheets.slice(before);
+  assert.equal(added.length, 2);
+  for (const sheet of added) assert.match(sheetText(sheet), /^@layer poetic \{\n@scope /);
+  assert.equal(document.head.querySelectorAll("style").length, styles);
 });
 
 test("起動し直しても、同じフォリオの CSS は重ねて入らない", () => {

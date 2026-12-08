@@ -1,52 +1,56 @@
 /* サンプル共通の見た目。各サンプルの本題ではないので、最小限にとどめる。 */
-:root {
-  color-scheme: light dark;
-  --paper: #fafafa;
-  --text: #262626;
-  --muted: #6b6a66;
-  --border: #e2e1dd;
-  --surface: #f1f1ef;
-  --accent: #245cc5;
-  --accent-soft: color-mix(in srgb, var(--accent) 12%, transparent);
-  font-family: system-ui, -apple-system, "Hiragino Sans", sans-serif;
-  font-size: 15px;
-  line-height: 1.6;
-}
-@media (prefers-color-scheme: dark) {
+/* スタンザの CSS(レイヤー poetic)が勝つよう、レイヤー base に入れて poetic より前に宣言する */
+@layer base, poetic;
+@layer base {
   :root {
-    --paper: #1c1c1b;
-    --text: #e6e5e1;
-    --muted: #9b9a95;
-    --border: #353532;
-    --surface: #262624;
-    --accent: #7ea6f0;
+    color-scheme: light dark;
+    --paper: #fafafa;
+    --text: #262626;
+    --muted: #6b6a66;
+    --border: #e2e1dd;
+    --surface: #f1f1ef;
+    --accent: #245cc5;
+    --accent-soft: color-mix(in srgb, var(--accent) 12%, transparent);
+    font-family: system-ui, -apple-system, "Hiragino Sans", sans-serif;
+    font-size: 15px;
+    line-height: 1.6;
   }
-}
-* { box-sizing: border-box; }
-body { margin: 0; background: var(--paper); color: var(--text); }
-button {
-  font: inherit;
-  color: inherit;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 4px 10px;
-  cursor: pointer;
-}
-button:hover { border-color: var(--muted); }
-button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-code, pre { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 13px; }
-.sample-header { padding: 12px 16px; border-bottom: 1px solid var(--border); }
-.sample-header h1 { font-size: 16px; margin: 0 0 2px; }
-.sample-header p { margin: 0; color: var(--muted); font-size: 13px; }
-.sample-header a { color: var(--accent); }
-.dom-view {
-  margin: 0;
-  padding: 8px 16px;
-  border-top: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--muted);
-  white-space: pre-wrap;
-  word-break: break-all;
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #1c1c1b;
+      --text: #e6e5e1;
+      --muted: #9b9a95;
+      --border: #353532;
+      --surface: #262624;
+      --accent: #7ea6f0;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--text); }
+  button {
+    font: inherit;
+    color: inherit;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 4px 10px;
+    cursor: pointer;
+  }
+  button:hover { border-color: var(--muted); }
+  button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  code, pre { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 13px; }
+  .sample-header { padding: 12px 16px; border-bottom: 1px solid var(--border); }
+  .sample-header h1 { font-size: 16px; margin: 0 0 2px; }
+  .sample-header p { margin: 0; color: var(--muted); font-size: 13px; }
+  .sample-header a { color: var(--accent); }
+  .dom-view {
+    margin: 0;
+    padding: 8px 16px;
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--muted);
+    white-space: pre-wrap;
+    word-break: break-all;
+  }
 }

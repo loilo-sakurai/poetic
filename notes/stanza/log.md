@@ -998,3 +998,19 @@ todo で残っていた 3 件(open-questions.md の W28〜W30)を決めて実装
   - Vite 7:peer の `>=8` で入らず、入れても `src/vite.js` が JSX の設定を `oxc` でしか返さないので、build も dev も `React is not defined` で真っ白になる。利用側で `esbuild` の JSX 設定を足すと動く。
   - Vitest:Vite 8 + Vitest 5 はプラグインだけで動く。Vite 7 + Vitest 3 は上と同じ原因で落ちる。`import.meta.env` は問題ない。
 - 残り(判断待ち):W9 の扱い、Vite 7 を支えるか、W22 の型と実行時のずれ、W16 を connect の `subscribe` にも効かせるか、RULES.md の 4 点。
+
+## W9:スタンザの CSS をレイヤーに入れ、外の CSS が勝つようにした
+
+> 問い:`@scope` は外の CSS が中に入るのを止めない。`#app button` や `.btn` がスタンザの中で勝つ。防ぐか。
+
+- **防がず、外が勝つ側に倒した。**Tailwind などを入れて上書きできないのは困る。スタンザの CSS は既定の見た目にする。ランタイムがスタンザとフォリオの CSS を `@layer poetic { … }` で包む。レイヤーの外の CSS は詳細度に関係なく勝つ。
+- **退けた案。**
+  - 外の CSS を `@layer` に入れてもらう(スタンザが勝つ):どの規則がスタンザに当たるか見分けにくく、結局全部をレイヤーに入れることになり、レイヤーの外のライブラリの CSS との順序が変わる。
+  - Shadow DOM:委譲、`@scope`、チャネル、親が子の根を置く仕組みに響く。
+  - 詳細度を自動で上げる:外から上書きできなくなり、競り合いになる。
+  - **ランタイムが `<head>` の先頭で `@layer poetic;` を宣言し、いちばん弱いレイヤーにする。**実装してブラウザで見て退けた。Tailwind v4 の preflight(`base` レイヤーの `button { padding: 0; background: transparent }`)にも負け、スタンザで margin・padding・背景を書けなくなる。CSP の `style-src 'self'` では、空の `<style>` も止められ(insertRule で入れても)、宣言が入らないと順序が逆になる。
+- **順序は導入先が決める。**ランタイムは宣言しない。構築可能なシートは文書のシートより後ろに並ぶので、導入先が宣言したレイヤーには、何もしなければスタンザが勝つ。Tailwind v4 は `@layer theme, base, poetic, components, utilities;` と書けば、preflight に勝ち、ユーティリティに負ける。
+- **確かめたこと(Chrome 156)。**Tailwind v4 の形(順序の宣言、base の preflight、utilities)、v3 のユーティリティ(レイヤーなし)、`#app .idt` を並べ、計算値を見た。宣言なし:preflight とユーティリティにスタンザが勝ち、v3 と `#app .idt` に負ける。`poetic` を宣言に書く:preflight に勝ち、ユーティリティ・v3・`#app .idt` に負ける。CSP ありでも同じ。`@keyframes` と `@property` はレイヤーの中でも効く。
+- **examples/shared.css をレイヤー `base` に入れた。**レイヤーの外のままだと `button { padding; background; border }` がスタンザのボタンに勝つ。12 の例で、変える前と後の全要素の計算値を比べ、差がないことを見た(アニメーション中の opacity を除く)。
+- happy-dom は `@layer` のブロックを解析せず `cssRules` が空になる。テストはランタイムが入れた元の文字列を読む(`testing/dom.ts` の `sheetText`)。
+- 残り:Firefox と Safari では確かめていない。スタンザの CSS の `!important` を止める検査はない(RULES に書いただけ)。

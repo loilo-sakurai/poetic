@@ -1,5 +1,5 @@
 // 領域をまたぐ振る舞い(全体レビューで見つかった抜け)のテスト。testing/dom.ts を最初に import する。
-import { assertDev, captureErrors, click, deferred, devStats, fire, flush, host, live, track } from "./testing/dom.ts";
+import { assertDev, captureErrors, click, deferred, devStats, fire, flush, host, live, sheetText, track } from "./testing/dom.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Attach, createChannel, createRoot, createStore, css, folio, html, mount, oneOf, provideStore, Slot, stanza, type Props } from "./index.ts";
@@ -83,8 +83,9 @@ test("フォリオの style は @scope で、根(<body>)の data-stanza を起�
   }));
   track(createRoot(document.body, App));
   const id = document.body.getAttribute("data-stanza")!;
-  const rules = document.adoptedStyleSheets.slice(before).flatMap(s => [...s.cssRules].map(r => r.cssText));
+  const rules = document.adoptedStyleSheets.slice(before).map(sheetText);
   assert.equal(rules.length, 1);
+  assert.ok(rules[0]!.startsWith("@layer poetic {"), rules[0]);   // いちばん弱いレイヤーに入る
   assert.ok(rules[0]!.includes("@scope"), rules[0]);
   assert.ok(rules[0]!.includes(`[data-stanza="${id}"]`), rules[0]);
   assert.ok(rules[0]!.includes("margin"), rules[0]);
@@ -443,9 +444,9 @@ test("同じ定義の CSS は、別の経路で mount し直しても同じシ�
   track(mount(Outer, host()));
   assert.equal(document.adoptedStyleSheets.length, before + 1);
   const sheet = document.adoptedStyleSheets.at(-1)!;
-  const rules = () => [...sheet.cssRules].map(r => r.cssText);
+  const rules = () => sheetText(sheet);
   const first = rules();
-  assert.ok(first[0]!.includes("[data-slot-owner="), first[0]);   // 差し込み口の持ち主は、差し込み口の中にもスコープする
+  assert.ok(first.includes("[data-slot-owner="), first);   // 差し込み口の持ち主は、差し込み口の中にもスコープする
   track(mount(Owner, host()));
   assert.equal(document.adoptedStyleSheets.length, before + 1);
   assert.equal(document.adoptedStyleSheets.at(-1), sheet);

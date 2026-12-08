@@ -278,3 +278,11 @@ export function devStats(): { violations: Record<string, number>; renders: Recor
   const stanza = (globalThis as { __stanza?: { violations: Record<string, number>; renders: Record<string, number> } }).__stanza;
   return stanza ?? { violations: {}, renders: {} };
 }
+
+/**
+ * ランタイムが構築可能なスタイルシートに入れた CSS の文字列。
+ * happy-dom は @layer のブロックを解析できず cssRules が空になるので、入れた元の文字列(runtime.ts の source)を読む
+ */
+export function sheetText(sheet: CSSStyleSheet): string {
+  return (sheet as CSSStyleSheet & { source?: string }).source ?? "";
+}
