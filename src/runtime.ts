@@ -204,6 +204,10 @@ export interface MountOptions<N> {
   /** 中断したら外す */
   signal?: AbortSignal;
 }
+/** mount の第 3 引数。props に必須の欄があれば、options と props を省けない */
+type MountArgs<N> = {} extends N
+  ? [options?: MountOptions<N>]
+  : [options: MountOptions<N> & { props: MountProps<N> }];
 export interface Mounted {
   /** 置いたスタンザの根の要素 */
   readonly element: Element;
@@ -221,7 +225,7 @@ const mountTemplates = new Map<Def, DocumentFragment>();
  * 既存の DOM の要素の中に、スタンザを 1 つ置く。命令的なコードから少しずつ入れるための入口。
  * テンプレートは定義ごとに 1 回だけ作り、置くたびに複製する。props の変わる値(LiveValue)が変わったら描き直す。
  */
-export function mount<N>(stanza: StanzaComponent<any, N>, element: Element, options: MountOptions<N> = {}): Mounted {
+export function mount<N>(stanza: StanzaComponent<any, N>, element: Element, ...[options = {}]: MountArgs<N>): Mounted {
   const def = defOf(stanza, false);
   if (def.kind !== "stanza") throw new Error("mount できるのはスタンザです(フォリオは createRoot に渡します)");
   ensureWatch();

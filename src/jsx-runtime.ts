@@ -114,8 +114,17 @@ type Attributes<T extends string> = {
 } & {
   [event: `on${Capitalize<string>}`]: ActionRef<[]>;
 } & {
+  /** onclick="…" のような小文字のイベント属性は書けない。onClick={actions.x} と書く */
+  [event: `on${Lowercase<string>}`]: never;
+} & {
   /** 見た目は css で書き、状態はチャネルで渡す。style 属性は書けない。 */
   style?: never;
+  /** React の名前は書けない。class と書く */
+  className?: never;
+  /** React の名前は書けない。for と書く */
+  htmlFor?: never;
+  /** 一覧のキーは useEach(元, 項目の一覧, 項目 => キー) で決める。key は書けない */
+  key?: never;
   ref?: RefMarker<T>;
   /** true になったときにフォーカスを移す(属性は書かない)。最初の描画では動かさない */
   focus?: Binding<boolean>;
