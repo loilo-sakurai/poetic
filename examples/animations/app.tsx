@@ -1,5 +1,5 @@
 import { folio, html, css } from "poetic";
-import { Spinner, Pulse } from "./animations.stanza.tsx";
+import { Spinner, Pulse } from "./animations.tsx";
 
 export const App = folio(() => {
   return {

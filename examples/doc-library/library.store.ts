@@ -1,6 +1,6 @@
 // 文書の一覧のストア:フォリオが提供し、件数・一覧・詳細のスタンザが useStore で読む。型と名前だけ。
 import { createStore } from "poetic";
-import type { LibraryState } from "./library-model.ts";
+import type { LibraryState } from "./library.model.ts";
 
 export interface LibraryActions {
   add(): void;

@@ -116,7 +116,7 @@ React / Solid / Vue / Svelte と比べ、既存の大きなアプリに `mount()
 導入の入口で当たるもの:
 
 - **W1 Vite 以外のビルドに入らない。**TS のソースのまま配り、`runtime.ts` が `import.meta.env.DEV` を直接読む。webpack、Jest、素の Node では最初の `mount` で止まる。ビルド済みの `dist` と exports の条件を足し、開発時の判定を 1 か所に集める。(M)
-- **W2 JSX の設定がプロジェクト全体に及ぶ。**tsconfig の `jsxImportSource` が全ファイルに効き、React などの TSX と既定のままではぶつかる。対象を `.stanza.tsx` / `.folio.tsx` に絞り、ファイルごとのプラグマにする。(S)
+- **W2 JSX の設定がプロジェクト全体に及ぶ。**tsconfig の `jsxImportSource` が全ファイルに効き、React などの TSX と既定のままではぶつかる。案:Poetic のファイルにだけ効くよう、ファイルごとのプラグマ(`/** @jsxImportSource poetic */`)にする。ファイル名の接尾辞(`.stanza.tsx`)で絞る案は、接尾辞をやめたので使えない(log.md「例のファイル名を揃えた」)。(S)
 - **W3 イベントの委譲が `document` に固定。**置いた先の祖先が `stopPropagation` すると、例外も警告もなく効かない。Shadow DOM の中でも動かない。`connect` で要素に直接付ける逃げ道はある。置いた根に委譲する(React 17 と同じ)。(M)
 - **W4 宣言したイベントで `preventDefault` できない。**`<form onSubmit>` の遷移を止められない。同じ種類の入れ子は内側しか動かない。修飾を足すか、イベントを渡すか。(S〜M)
 - **W5 例外を閉じ込める境界がない。**1 つのスタンザが描画で投げると、同じストアを読む後ろの購読者が古いまま残る。フォリオのチャネルで投げると購読者は 1 つも呼ばれない。状態は進み、DOM は途中まで書かれる。行の `connect` が投げると、親の描き直しのたびに起動し直して投げ続ける。購読の境界で捕まえ、`onError` を足す。(S〜M)

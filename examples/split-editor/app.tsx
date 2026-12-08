@@ -1,5 +1,5 @@
 import { folio, html, css } from "poetic";
-import { Workspace } from "./editor.stanza.tsx";
+import { Workspace } from "./editor.tsx";
 
 export const App = folio(() => {
   return {

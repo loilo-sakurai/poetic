@@ -1140,3 +1140,11 @@ todo で残っていた 3 件(open-questions.md の W28〜W30)を決めて実装
 ## W32 を閉じた
 
 - W32(提供の終わりで止められた `mount` が、呼び出し側に知らせずに消える)は、もう起きない。提供だけを終える `provideStore` を外し、読んでいる単位を止める W28 の仕組みも消した。提供が終わるのはフォリオの `stop` だけで、それは呼び出し側が自分で呼ぶ。止まった `mount` を知らせる仕組みは足さない。
+
+## 例のファイル名を揃えた
+
+> 問い:Vite のプラグインがなくなり、`.stanza.tsx` / `.folio.tsx` の接尾辞は要らない。`xxx-model.ts` だけ `-` でつなぐのもちぐはぐ。
+
+- **`.tsx` は UI(スタンザとフォリオ)で、接尾辞を付けない。**`xxx.stanza.tsx` → `xxx.tsx`、`app.folio.tsx` → `app.tsx`。スタンザかフォリオかは `stanza(…)` / `folio(…)` で分かる。フォリオは `view` がなくても `app.tsx`。
+- **`.ts` は役割を `.` で付ける。**`xxx-model.ts` → `xxx.model.ts`。`.channel.ts`、`.store.ts` は今のまま。JSX を持たないので、Node の `--test` から読める。
+- 12 の例の 37 ファイルを `git mv` で名前を変え、import を直した。RULES.md 2 章の表と規則、本文の例、README を直した。open-questions.md の W2(JSX の設定の範囲)は、接尾辞で絞る案が使えなくなったので、プラグマの案だけにした。

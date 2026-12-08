@@ -1,5 +1,5 @@
 import { stanza, html, css, type Props } from "poetic";
-import * as model from "./library-model.ts";
+import * as model from "./library.model.ts";
 import { libraryStore } from "./library.store.ts";
 
 /** 件数と、絞り込みの切り替え。ストアから計算する */

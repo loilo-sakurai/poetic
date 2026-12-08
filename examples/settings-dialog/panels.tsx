@@ -1,6 +1,6 @@
 import { stanza, html, css, type Props } from "poetic";
 import { settingsChannel } from "./settings.channel.ts";
-import * as model from "./settings-model.ts";
+import * as model from "./settings.model.ts";
 
 /**
  * タブを開くたびに秒数を 0 から数える。開いた累計は親が持つ。

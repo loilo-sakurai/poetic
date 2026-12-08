@@ -1,5 +1,5 @@
 import { folio, html, css } from "poetic";
-import { Board } from "./panels.stanza.tsx";
+import { Board } from "./panels.tsx";
 
 export const App = folio(() => {
   return {

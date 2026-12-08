@@ -1,5 +1,5 @@
 import { stanza, html, css } from "poetic";
-import * as model from "./editor-model.ts";
+import * as model from "./editor.model.ts";
 
 /** 2 つの下書きと入れ替え操作を、同じスタンザに置く。 */
 const DraftPair = stanza(({ useRef }) => {

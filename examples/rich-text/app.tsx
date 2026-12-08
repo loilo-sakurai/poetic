@@ -1,5 +1,5 @@
 import { folio, html, css } from "poetic";
-import { Note } from "./rich-text.stanza.tsx";
+import { Note } from "./rich-text.tsx";
 
 export const App = folio(() => {
   return {

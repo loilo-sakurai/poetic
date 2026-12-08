@@ -1,5 +1,5 @@
 import { stanza, html, css } from "poetic";
-import * as model from "./panes-model.ts";
+import * as model from "./panes.model.ts";
 
 /**
  * 分割ペイン。分割の木から、ペインと境界線を「平らな一覧」として作り、位置は data-* から CSS が決める。

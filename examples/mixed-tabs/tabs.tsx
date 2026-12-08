@@ -1,6 +1,6 @@
 import { stanza, html, css, type Props } from "poetic";
 import { editorChannel } from "./editor.channel.ts";
-import * as model from "./tabs-model.ts";
+import * as model from "./tabs.model.ts";
 
 // ---- タブの中身(種類ごとのスタンザ) ----
 

@@ -1,6 +1,6 @@
 import { stanza, html, Island, type IslandElement, css, type Props } from "poetic";
 import { persisted } from "../support.ts";
-import * as model from "./note-model.ts";
+import * as model from "./note.model.ts";
 
 /**
  * DOMParser に渡す文字列用の内部ポリシー。入力をそのまま通すだけで、外には出さない。

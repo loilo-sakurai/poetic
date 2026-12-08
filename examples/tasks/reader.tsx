@@ -1,5 +1,5 @@
 import { stanza, html, css } from "poetic";
-import * as model from "./reader-model.ts";
+import * as model from "./reader.model.ts";
 
 interface Opened { id: string; pin: boolean; body: string }
 

@@ -1,9 +1,9 @@
 import { folio, html, css } from "poetic";
 import { sidebarChannel } from "./sidebar.channel.ts";
 import { persisted } from "../support.ts";
-import { DomView } from "./dom-view.stanza.tsx";
-import * as model from "./sidebar-model.ts";
-import { Sidebar, Toolbar } from "./sidebar.stanza.tsx";
+import { DomView } from "./dom-view.tsx";
+import * as model from "./sidebar.model.ts";
+import { Sidebar, Toolbar } from "./sidebar.tsx";
 
 export const App = folio(({ useState, useDerive }) => {
   const [state, actions] = useState(model.initial, model.actions);

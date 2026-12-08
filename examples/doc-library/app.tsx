@@ -1,7 +1,7 @@
 import { folio, html, css } from "poetic";
-import * as model from "./library-model.ts";
+import * as model from "./library.model.ts";
 import { libraryStore } from "./library.store.ts";
-import { Detail, DocList, Header } from "./library.stanza.tsx";
+import { Detail, DocList, Header } from "./library.tsx";
 
 export const App = folio(({ useState }) => {
   const [state, actions] = useState(model.initial, model.actions);

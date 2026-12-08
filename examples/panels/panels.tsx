@@ -1,5 +1,5 @@
 import { stanza, html, Slot, css, type Props } from "poetic";
-import * as model from "./board-model.ts";
+import * as model from "./board.model.ts";
 
 /**
  * 開閉する枠。中身(children)を知らない。開閉の状態だけを持ち、差し込み口の要素(.body)を CSS で隠す。

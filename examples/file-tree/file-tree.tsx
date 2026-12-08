@@ -1,5 +1,5 @@
 import { stanza, html, css, type Props } from "poetic";
-import * as model from "./tree-model.ts";
+import * as model from "./tree.model.ts";
 
 interface NodeProps {
   item: model.TreeItem;

@@ -19,12 +19,15 @@ Poetic では、UI の単位 **stanza** を、HTML・CSS・振る舞いを 1 つ
 
 | ファイル | 中身 |
 |---|---|
-| `xxx-model.ts` | 状態の型、初期値、遷移(`(state, ...args) => state` の純粋な関数)。DOM を知らない |
+| `xxx.tsx` | スタンザ。1 ファイルに複数置いてよい |
+| `app.tsx` | フォリオ(`folio(…)`。`view` がなくても `app.tsx`。文書に 1 つのルートスタンザ。根は `<body>`)。`index.html` の `<script type="module">` で `createRoot(App, document.body)` する。部分導入では `view` のないフォリオを `createRoot(App)` し、戻り値の `mount()` で置く(9 章) |
+| `xxx.model.ts` | 状態の型、初期値、遷移(`(state, ...args) => state` の純粋な関数)。DOM を知らない |
 | `xxx.channel.ts` | フォリオやスタンザの CSS が共有するチャネルの定義 |
 | `xxx.store.ts` | フォリオが提供し、スタンザが `useStore` で読むストアの契約(型と名前だけ。9 章) |
-| `xxx.stanza.tsx` | スタンザ。1 ファイルに複数置いてよい |
 | `index.html` | 静的な HTML。見出しや説明など振る舞いのない部分は手で書き、スタンザの置き場所(`<div id="…">`)を用意する。`<html>` は JSX に書かない |
-| `app.folio.tsx` | フォリオ(`folio(…)`。文書に 1 つのルートスタンザ。根は `<body>`)。`index.html` の `<script type="module">` で `createRoot(App, document.body)` する。部分導入では `view` のないフォリオを `createRoot(App)` し、戻り値の `mount()` で置く(9 章) |
+
+- **`.tsx` は UI(スタンザとフォリオ)だけ。**JSX を書くのはこのファイルで、種類を表す接尾辞は付けない(スタンザかフォリオかは `stanza(…)` / `folio(…)` で分かる)。
+- **`.ts` には役割を `.` で付ける**(`.model` / `.channel` / `.store`)。JSX を持たないので、Node の `--test` からそのまま読める。
 
 ファイルの最上位に置いてよいのは、import、チャネルの定義、スタンザの定義、純粋な補助関数だけ。最上位で DOM、`window`、`localStorage` に触ってはいけない(定義関数が動く前に副作用が起きると、置く順番や既存のコードとの関係が読めなくなるため)。
 
@@ -59,7 +62,7 @@ export const ThemeSwitch = stanza(({ useRef }, props: Props<{
 });
 ```
 
-- `.stanza.tsx` で `export const X = stanza(定義関数)` と書く。定義関数は第 1 引数で道具(`useState`、`useRef`、`useEach`、`useDerive`、`useTask`、`useName`、`useStore`。4 章)を受け取り、`{ view, style, connect }` を返す。`view` だけが必須。他のファイルから配置するものは export する。
+- `.tsx` で `export const X = stanza(定義関数)` と書く。定義関数は第 1 引数で道具(`useState`、`useRef`、`useEach`、`useDerive`、`useTask`、`useName`、`useStore`。4 章)を受け取り、`{ view, style, connect }` を返す。`view` だけが必須。他のファイルから配置するものは export する。
 - 置き場所から値や操作を受け取る場合は、第 2 引数を `props: Props<…>` とする。受け取るものがなければ書かない(道具も要らなければ引数なし、props だけなら `(_, props: Props<…>)`)。定義は `<X />` として配置する。
 - 返す欄:`view` は `html(<div>…</div>)` で包んだマークアップ(5 章)、`style` は `` css`…` `` で作ったスタイル(6 章)、`connect` はブラウザでの処理(8 章)。フォリオ(`folio(…)`)はこれに `channels`(7 章)と `stores`(9 章)を加えられる。ほかの欄を返すと例外になる。`channels` と `stores` を `stanza(…)` に書くと型エラー。
 - **`view` は定義の時点で確定する。**JSX は定義関数の中で 1 回だけ評価され、その木からランタイムが 1 回だけテンプレートを描き、インスタンスはそれを複製する。描画のたびに作り直す関数ではない。`html(…)` は受け取った木をそのまま返すだけの包みで、`view` 欄に渡す印(`` css`…` `` と同じ)。包まずに JSX を書くと型エラーになる。
@@ -278,10 +281,10 @@ export const layout = createChannel("layout", {
 ```
 
 ```tsx
-// app.folio.tsx
+// app.tsx
 import { folio, html } from "poetic";
 import { layout } from "./layout.channel.ts";
-import { List } from "./list.stanza.tsx";
+import { List } from "./list.tsx";
 
 export const App = folio(({ useState }) => {
   const initial: { mode: "list" | "grid"; gap: number } = { mode: "list", gap: 8 };
@@ -584,8 +587,8 @@ app.mount(NoteList, document.querySelector("#notes")!);
   <main><div id="notes"></div></main>
   <script type="module">
     import { createRoot } from "poetic";
-    import { App } from "./app.folio.tsx";
-    import { Notes } from "./notes.stanza.tsx";
+    import { App } from "./app.tsx";
+    import { Notes } from "./notes.tsx";
     const app = createRoot(App, document.body);
     app.mount(Notes, document.querySelector("#notes"));   // 離れた場所は mount で置く
   </script>
@@ -593,9 +596,9 @@ app.mount(NoteList, document.querySelector("#notes")!);
 ```
 
 ```tsx
-// app.folio.tsx
+// app.tsx
 import { folio, html, css } from "poetic";
-import { Sidebar } from "./sidebar.stanza.tsx";
+import { Sidebar } from "./sidebar.tsx";
 import { sidebar } from "./sidebar.channel.ts";   // createChannel("sidebar", { open: bool({ default: true }) })
 
 export const App = folio(({ useState }) => {
@@ -626,8 +629,8 @@ export const App = folio(({ useState }) => {
 
 ```ts
 import { createRoot } from "poetic";
-import { Editor } from "./editor.folio.ts";      // view のないフォリオ(stores と channels だけ)
-import { Outline } from "./outline.stanza.tsx";
+import { Editor } from "./app.tsx";              // view のないフォリオ(stores と channels だけ)
+import { Outline } from "./outline.tsx";
 
 const app = createRoot(Editor);
 const outline = app.mount(Outline, document.getElementById("outline")!, {
@@ -659,13 +662,13 @@ export const editorStore = createStore<{ activeId: string | null; dirty: boolean
 ```
 
 ```tsx
-// app.folio.tsx — 提供するのはフォリオ
+// app.tsx — 提供するのはフォリオ
 export const App = folio(({ useState }) => {
   const [state, actions] = useState(model.initial, model.actions);
   return { view: html(<body><Workbench /></body>), stores: [editorStore.from(state, actions)] };
 });
 
-// status-bar.stanza.tsx — 何段下でも
+// status-bar.tsx — 何段下でも
 export const StatusBar = stanza(({ useStore, useDerive }) => {
   const editor = useStore(editorStore);
   const view = useDerive(editor, st => ({ label: st.activeId ?? "(なし)" }));

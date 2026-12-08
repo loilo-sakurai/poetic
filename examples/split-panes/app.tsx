@@ -1,5 +1,5 @@
 import { folio, html, css } from "poetic";
-import { SplitPanes } from "./split-panes.stanza.tsx";
+import { SplitPanes } from "./split-panes.tsx";
 
 export const App = folio(() => {
   return {

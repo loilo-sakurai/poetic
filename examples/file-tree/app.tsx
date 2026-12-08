@@ -1,5 +1,5 @@
 import { folio, html, css } from "poetic";
-import { FileTree } from "./file-tree.stanza.tsx";
+import { FileTree } from "./file-tree.tsx";
 
 export const App = folio(() => {
   return {

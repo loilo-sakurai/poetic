@@ -1,6 +1,6 @@
 import { stanza, html, css, type Props } from "poetic";
-import { AppearancePanel, FontPreview, GeneralPanel, ShortcutsPanel } from "./panels.stanza.tsx";
-import * as model from "./settings-model.ts";
+import { AppearancePanel, FontPreview, GeneralPanel, ShortcutsPanel } from "./panels.tsx";
+import * as model from "./settings.model.ts";
 
 /**
  * 開いているタブのパネルだけを置き、再表示するときに使う状態は設定側が持つ。
