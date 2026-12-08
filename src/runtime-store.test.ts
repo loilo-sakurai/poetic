@@ -292,6 +292,23 @@ test("フォリオの stores:props で子に渡したストアのアクション
   assert.equal(document.querySelector("#app output")?.textContent, "6");
 });
 
+test("フォリオの stores:ストアの値を束縛で props に渡し、子が useEach(props) で一覧にしても、createRoot で描ける", () => {
+  withApp();
+  const Rows = stanza(({ useEach }, props: PropsHandle<{ items: Item[]; title: string }>) => {
+    const rows = useEach(props, p => p.items, item => item.id);
+    return { view: html(jsx("ul", { "data-title": props.bind.title, children: rows.map(row => jsx("li", { children: row.bind.text })) })) };
+  });
+  const Middle = stanza(({ useStore }) => {
+    const c = useStore(counterStore);
+    return { view: html(jsx("div", { children: [jsx(Show, {}), jsx(Rows, { items: c.bind.items, title: "fixed" })] })) };
+  });
+  const App = Provider(() => [jsx(Attach, { to: "#app", children: jsx(Middle, {}) })], { n: 0, items: [{ id: "a", text: "A" }] });
+  track(createRoot(document.body, App));
+  const ul = document.querySelector("#app ul[data-title]")!;
+  assert.equal(ul.getAttribute("data-title"), "fixed");
+  assert.deepEqual(texts(ul, "li"), ["A"]);
+});
+
 test("フォリオの stores:提供中は provideStore で同じストアを提供できない", () => {
   withApp();
   track(createRoot(document.body, Provider(() => [jsx(Attach, { to: "#app", children: jsx(Show, {}) })])));

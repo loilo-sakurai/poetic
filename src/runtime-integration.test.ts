@@ -160,6 +160,16 @@ test("Slot:置いた側の connect が差し込み口の中身を書くと、見
 
 // ---- 実行時の SVG の xlink:href の束縛 ----
 
+test("<svg> の中は SVG の名前空間で作り、<foreignObject> の中は HTML の名前空間に戻す", () => {
+  const S = stanza(() => ({ view: html(jsx("div", { children: jsx("svg", { children: jsx("foreignObject", { children: jsx("p", { children: jsx("b", { children: "x" }) }) }) }) })) }));
+  const place = host();
+  track(mount(S, place));
+  assert.equal(place.querySelector("svg")!.namespaceURI, "http://www.w3.org/2000/svg");
+  assert.equal(place.querySelector("foreignObject")!.namespaceURI, "http://www.w3.org/2000/svg");
+  assert.equal(place.querySelector("p")!.namespaceURI, "http://www.w3.org/1999/xhtml");
+  assert.equal(place.querySelector("b")!.namespaceURI, "http://www.w3.org/1999/xhtml");
+});
+
 const XLINK = "http://www.w3.org/1999/xlink";
 
 function svgUse(initial: string) {
@@ -1061,6 +1071,28 @@ test("ストアを読むのが、present で置いたスタンザの差し込み
 });
 
 // ---- 提供が終わった時点でまだ読んでいなかった mount ----
+
+test("ストアを読んでいた行を外した後なら、提供が終わっても mount は残る(外した行はもう読む側に数えない)", async () => {
+  const off = provideStore(sharedStore, live({ n: 3 }), { bump: () => {} });
+  track(off);
+  const Row = stanza(({ useStore }) => {
+    const s = useStore(sharedStore);
+    return { view: html(jsx("li", { class: "row", children: s.bind.n })) };
+  });
+  const List = stanza(({ useState, useEach }) => {
+    const [state, actions] = useState({ items: [{ id: "a" }] }, { clear: () => ({ items: [] as { id: string }[] }) });
+    const rows = useEach(state, st => st.items, item => item.id);
+    return { view: html(jsx("div", { class: "list", children: [jsx("button", { class: "clear", onClick: actions.clear }), jsx("ul", { children: rows.map(() => jsx(Row, {})) })] })) };
+  });
+  const place = host();
+  const mounted = track(mount(List, place));
+  assert.equal(text(place, ".row"), "3");
+  click(place.querySelector(".clear")!);
+  assert.equal(place.querySelectorAll(".row").length, 0);
+  off();
+  assert.equal(mounted.element.isConnected, true);
+  assert.equal(place.children.length, 1);
+});
 
 test("提供が終わった時点で読むインスタンスのない mount は残り、後でそのストアを読む行を足すと、提供が終わったことを案内する例外になる", async () => {
   withApp();

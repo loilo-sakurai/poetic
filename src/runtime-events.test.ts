@@ -571,3 +571,39 @@ test("target が Text ノードや document の泡立つイベント(click)で�
   assert.deepEqual(errorsWhile(() => click(text)), []);
   assert.deepEqual(errorsWhile(() => fire(document, "click")), []);
 });
+
+test("一覧の行のスタンザにしか無い種類のイベントにも、委譲が付く(行のスタンザの auxclick が届く)", () => {
+  const Row = stanza(({ useState }) => {
+    const [state, actions] = useState({ n: 0 }, { hit: st => ({ n: st.n + 1 }) });
+    return { view: html(jsx("li", { onAuxClick: actions.hit, children: state.bind.n })) };
+  });
+  const List = stanza(({ useState, useEach }) => {
+    const [state] = useState({ items: [{ id: "a" }] }, {});
+    const rows = useEach(state, st => st.items, i => i.id);
+    return { view: html(jsx("ul", { children: rows.map(() => jsx(Row, {})) })) };
+  });
+  const place = host();
+  track(mount(List, place));
+  const li = place.querySelector("li")!;
+  fire(li, "auxclick");
+  assert.equal(li.textContent, "1");
+});
+
+test("名前が前方で重なる種類(focus と focusin)は取り違えない。focus は onFocus だけを、focusin は onFocusIn だけを呼ぶ", () => {
+  const S = stanza(({ useState }) => {
+    const [state, actions] = useState({ log: "" }, {
+      inn: st => ({ log: st.log + "i" }),
+      foc: st => ({ log: st.log + "f" }),
+    });
+    return { view: html(jsx("div", { children: [
+      jsx("output", { children: state.bind.log }),
+      jsx("input", { onFocusIn: actions.inn, onFocus: actions.foc }),
+    ] })) };
+  });
+  const place = host();
+  track(mount(S, place));
+  const el = place.querySelector("input")!;
+  fire(el, "focus", { bubbles: false });
+  fire(el, "focusin");
+  assert.equal(out(place), "fi");
+});

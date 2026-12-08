@@ -1061,6 +1061,27 @@ test("renderStanza(mount のテンプレート):条件の中身と一覧の初�
   assert.match(placed, /data-key="a"/);
 });
 
+test("renderStanza(mount のテンプレート):present を付けて置いたスタンザは、初期値が true でもテンプレートだけ書く", () => {
+  const Child = plain(jsx("em", { children: "c" }));
+  const S = stanza(({ useState }) => {
+    const [state] = useState({ ok: true }, {});
+    return { view: html(jsx("div", { children: jsx(Child, { present: state.bind.ok }) })) };
+  });
+  const tpl = toHTML(renderStanza(defOf(S)).mounts.flatMap(m => m.nodes));
+  assert.match(tpl, /<template data-stanza-when="[^"]+"><em [^>]*>c<\/em><\/template><\/div>$/);
+  assert.equal((tpl.match(/<em /g) ?? []).length, 1, "置いた子はテンプレートの中の 1 つだけ");
+  assert.equal((place(S).match(/<em /g) ?? []).length, 2, "folio の置き場所では、テンプレートと初期の子");
+});
+
+test("差し込み口の中身に、同じスタンザを children なしで置くと、内側の差し込み口は空になる(外側の中身を繰り返さない)", () => {
+  const Frame = plain(jsx("section", { children: jsx(Slot, {}) }));
+  const Outer = plain(jsx("div", { children: jsx(Frame, { children: [jsx("i", { children: "in" }), jsx(Frame, {})] }) }));
+  const out = place(Outer);
+  assert.equal((out.match(/<section /g) ?? []).length, 2);
+  assert.equal((out.match(/<i>/g) ?? []).length, 1);
+  assert.match(out, /<i>in<\/i><section [^>]*><div data-slot><\/div><\/section>/);
+});
+
 test("イベント名と束縛の属性名:イベントは小文字にして data-on に、束縛の属性名は URL エンコードして data-bind に書く", () => {
   const S = stanza(({ useState }) => {
     const [state, actions] = useState({ ok: true, v: "a" }, { go: (s: any) => s });

@@ -46,6 +46,18 @@ test("createRoot でも、初期の行が描かれ、項目の変化に追従す
   assert.equal(lis(document)[1], a);
 });
 
+test("createRoot でも、キーが空文字の行は初期の行がそのまま使い回され、重ねて置かれない", () => {
+  const { List, control } = elementList([item(""), item("b")]);
+  const App = folio(() => ({ view: html(jsx("body", { children: jsx(Attach, { to: "#app", children: jsx(List, {}) }) })) }));
+  document.body.replaceChildren(Object.assign(document.createElement("div"), { id: "app" }));
+  track(createRoot(document.body, App));
+  assert.deepEqual(lis(document).map(li => li.getAttribute("data-key")), ["", "b"]);
+  const [empty] = lis(document);
+  control.set([item("b"), item("", "E2")]);
+  assert.deepEqual(texts(document), ["B", "E2"]);
+  assert.equal(lis(document)[1], empty);
+});
+
 test("createRoot でも、present で出し入れする要素の中の一覧(file-tree の形)が、開いた後の変化に追従する", () => {
   const files = (names: string[]) => names.map(n => leaf(n, [], "/src"));
   const { Tree, control } = treeApp([leaf("src", files(["a", "b"]))]);
