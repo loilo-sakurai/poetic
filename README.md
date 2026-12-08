@@ -6,14 +6,14 @@ UI の単位 **stanza** は、HTML・CSS・振る舞いを 1 つの TSX にま�
 
 入口はフォリオ(folio。文書に 1 つのルートスタンザ)だけで、部分導入も全体導入も同じ手順で入れる。`folio(…)` で定義し、`createRoot` で起動し、戻り値の `mount()` で置き場所ごとにスタンザを置く。全体導入では `view` で `<body>` を引き継ぎ(`createRoot(App, document.body)`)、根の直下にも足せる。部分導入では `view` を書かず(`createRoot(App)`)、既存のコードが持つ状態を `store.from(LiveValue, …)` でストアにする。文書は静的な `index.html` のままで、それ以外の DOM は管理しないので、全体を書き直さずに導入できる。[フォリオ](RULES.md#9-フォリオ)
 
-スタンザは `.stanza.tsx` で `export const X = stanza(({ useState }) => ({ view: html(<div>…</div>), style, connect }))` と定義する。道具は定義関数の引数で受け取り、マークアップ・CSS・振る舞いは返す欄に書く。親から値や操作を受け取る場合は第 2 引数に `Props<…>` を指定し、親の JSX で `<Child … />` として配置する。Vite のプラグインは構文を書き換えない。[スタンザの書き方](RULES.md#3-スタンザの形)
+スタンザは `.stanza.tsx` で `export const X = stanza(({ useState }) => ({ view: html(<div>…</div>), style, connect }))` と定義する。道具は定義関数の引数で受け取り、マークアップ・CSS・振る舞いは返す欄に書く。親から値や操作を受け取る場合は第 2 引数に `Props<…>` を指定し、親の JSX で `<Child … />` として配置する。Vite のプラグインはなく、構文の書き換えもない。[スタンザの書き方](RULES.md#3-スタンザの形)
 
 ## 構成
 
 | 場所 | 中身 |
 |---|---|
 | [RULES.md](RULES.md) | スタンザを書く人のための規則 |
-| `src/` | ランタイム(`import … from "poetic"`)と Vite のプラグイン(`import { stanza } from "poetic/vite"`) |
+| `src/` | ランタイム(`import … from "poetic"`)と JSX のランタイム(`poetic/jsx-runtime`) |
 | `examples/` | 例(サイドバー、キー付きの一覧、分割ペイン、設定ダイアログ、ファイルツリー、種類の混ざったタブ、分割エディタ、文書の一覧、リッチテキストの欄、枠と中身、アニメーションの名前、非同期の操作、既存のコードに足す) |
 | `notes/` | 設計のノート。未決は [notes/stanza/open-questions.md](notes/stanza/open-questions.md)、経緯は [notes/stanza/log.md](notes/stanza/log.md)([notes/README.md](notes/README.md)) |
 
@@ -39,15 +39,7 @@ npm には公開していないので、GitHub から入れる。コミットを
 npm install github:keroxp/poetic#<コミットの SHA>
 ```
 
-パッケージは TypeScript のソースのまま(`exports` は `src/*.ts` を指す)なので、Vite のように .ts を変換するバンドラで使う。**Vite 8 以上が必要**(Vitest は Vite 8 の上で動くもの)。Vite 7 以前は JSX を esbuild で変換し、プラグインの JSX の設定が効かないので、プラグインが起動時に例外にする。
-
-```ts
-// vite.config.ts
-import { defineConfig } from "vite";
-import { stanza } from "poetic/vite";
-
-export default defineConfig({ plugins: [stanza()] });
-```
+パッケージは TypeScript のソースのまま(`exports` は `src/*.ts` を指す)なので、Vite のように .ts を変換するバンドラで使う。**Vite 8 以上が必要**(Vitest は Vite 8 の上で動くもの)。Vite のプラグインはない。設定は tsconfig の次の 4 つだけで、Vite 8 は JSX を変換するときに tsconfig の `jsxImportSource` を読む。
 
 ```jsonc
 // tsconfig.json の compilerOptions
@@ -57,6 +49,7 @@ export default defineConfig({ plugins: [stanza()] });
 "jsxImportSource": "poetic"
 ```
 
+- **Vite 7 以前では動かない。**JSX を esbuild で変換し、ビルドは通るが、ブラウザで `React is not defined` になって画面が真っ白になる(先に止める仕組みはない。`peerDependencies` の `vite: ">=8"` が警告するだけ)。
 - 型検査では Poetic のソースも利用側の設定で検査される。`strict` を前提に書いてある。
 - `.stanza.tsx` は Node の `--test` では読めない(JSX を変換しない)。Node で動かすテストが import するファイルと、スタンザのファイルを分ける。
 - DOM の要るテスト(`mount` / `createRoot`)は、[src/testing/dom.ts](src/testing/dom.ts)(happy-dom。配布物には入らない)を**最初に import** して書く。これが DOM と開発時の見張り(`DEV`、[src/env.ts](src/env.ts))を用意する。順序の約束と手本は [src/runtime.test.ts](src/runtime.test.ts)。

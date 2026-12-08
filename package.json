@@ -7,11 +7,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./jsx-runtime": "./src/jsx-runtime.ts",
-    "./jsx-dev-runtime": "./src/jsx-dev-runtime.ts",
-    "./vite": {
-      "types": "./src/vite.d.ts",
-      "default": "./src/vite.js"
-    }
+    "./jsx-dev-runtime": "./src/jsx-dev-runtime.ts"
   },
   "files": [
     "src",

@@ -1125,3 +1125,14 @@ todo で残っていた 3 件(open-questions.md の W28〜W30)を決めて実装
 - ランタイムから外したもの:`Attach` と `AttachNode`(`jsx` の分岐、`walkPlacements` の分岐)、`renderFolio` の置き先ごとの組み分け(`Rendered.mounts` の `target`)、`createRoot` の to のセレクタの検査と、置き先ごとに足す処理。根の直下に足したノード(`rootPlaced`)の扱いは残した。
 - examples/keyed-list は、フォリオを `<body />` と `style` だけにし、`index.html` で `app.mount(NoteList, #notes)` するように変えた。
 - テスト:`<Attach to="#app">` で置いていたものは、フォリオが根の直下に描く `<div id="app">` に置き換えた(セレクタの `#app` はそのまま使える。止めると `#app` ごと外れる)。`<Attach>` だけを確かめていたテスト(当たらない・複数当たる・根そのもの・根の外、置き先の元の子、jsx の検査など)は消し、置き先の元の子と `<html>` 根の例は `mount` で書き直した。`npm test` は 716 件、失敗 0。
+
+## Vite のプラグインを消した
+
+> 問い:構文の書き換えをなくした今、`poetic/vite` のプラグインは要るか。
+
+- **消した。**プラグインがしていたのは 3 つで、2 つは別の仕組みで足りていた。
+  - `"poetic"` の import の解決:package.json の `exports` が `src/*.ts` を指すので、利用側の `node_modules` からも、このリポジトリの中(自分自身の名前の参照)からも解決される。
+  - JSX の取り込み元:Vite 8 の oxc が tsconfig の `jsxImportSource: "poetic"` を読む。README は利用側にこの設定を求めていたので、二重だった。
+  - Vite 7 以前を起動時に止める:これだけがプラグインにしかない役目だった。失う。Vite 7 以前ではビルドは通り、ブラウザで `React is not defined` になる。README に書き、`peerDependencies` の `vite: ">=8"` は残した。
+- 確かめ方:プラグインを外した設定で keyed-list を `vite build` し、束が Poetic の JSX ランタイムを使い、React を参照しないことを見た。消した後に `npm run build` と開発サーバーで 12 の例を開いた。
+- 消したもの:`src/vite.js`、`src/vite.d.ts`、`exports` の `./vite`、`vite.config.ts` の `plugins`、プラグインのテスト 2 本。

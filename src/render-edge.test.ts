@@ -1,4 +1,4 @@
-// render.ts / attr.ts / channel.ts / jsx-runtime.ts / vite.js の境界(DOM なし)。
+// render.ts / attr.ts / channel.ts / jsx-runtime.ts の境界(DOM なし)。
 // render.test.ts / attr.test.ts / channel.test.ts にあるものは重ねない。
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -8,7 +8,6 @@ import { bool, color, createChannel, dimension, fontFamily, image, keyword, num,
 import { Fragment, jsx, jsxs } from "./jsx-runtime.ts";
 import { jsxDEV, Fragment as DevFragment } from "./jsx-dev-runtime.ts";
 import { renderFolio, renderStanza, toHTML, type OutNode } from "./render.ts";
-import { stanza as vitePlugin } from "./vite.js";
 
 const doc = (...children: unknown[]) => jsx("body", { children });
 const markup = (r: ReturnType<typeof renderFolio>) => r.mounts.map(m => toHTML(m.nodes)).join("");
@@ -941,36 +940,6 @@ test("jsx:Island は子を書けず、div の島になる。present は真偽値
   // JSX の外から呼ぶと例外になる、タグ用の関数
   assert.throws(() => (Island as unknown as (p: object) => unknown)({}), /Island は view の中に/);
   assert.throws(() => (Slot as unknown as (p: object) => unknown)({}), /Slot は view の中に/);
-});
-
-// ---------------------------------------------------------------- vite.js
-
-test("Vite プラグイン:名前と順序、config が返す alias と JSX の設定", () => {
-  const plugin = vitePlugin() as any;
-  assert.equal(plugin.name, "poetic");
-  assert.equal(plugin.enforce, "pre");
-  const config = plugin.config();
-  assert.deepEqual(config.oxc, { jsx: { runtime: "automatic", importSource: "poetic" } });
-  assert.deepEqual(Object.keys(config), ["resolve", "oxc"]);
-  const alias = config.resolve.alias as { find: RegExp; replacement: string }[];
-  const resolve = (id: string) => { const a = alias.find(a => a.find.test(id)); return a && id.replace(a.find, a.replacement); };
-  assert.ok(resolve("poetic")!.endsWith("/src/index.ts"));
-  assert.ok(resolve("poetic/jsx-runtime")!.endsWith("/src/jsx-runtime.ts"));
-  assert.ok(resolve("poetic/jsx-dev-runtime")!.endsWith("/src/jsx-dev-runtime.ts"));
-  // 別のパッケージや、別のサブパスは奪わない
-  for (const other of ["poetic/vite", "poetic/other", "poeticx", "xpoetic", "react", "./poetic", "poetic/jsx-runtime/x"]) assert.equal(resolve(other), undefined, other);
-  assert.equal(alias.length, 3);
-});
-
-test("Vite プラグイン:alias の行き先は実在するファイルで、呼ぶたびに新しい設定を返す", async () => {
-  const { existsSync } = await import("node:fs");
-  const plugin = vitePlugin() as any;
-  const a = plugin.config();
-  for (const { replacement } of a.resolve.alias) assert.ok(existsSync(replacement), replacement);
-  const b = plugin.config();
-  assert.notEqual(a, b);
-  assert.deepEqual(a.oxc, b.oxc);
-  assert.notEqual(vitePlugin(), vitePlugin());
 });
 
 // ---------------------------------------------------------------- 仕様と実装の食い違いの疑い
